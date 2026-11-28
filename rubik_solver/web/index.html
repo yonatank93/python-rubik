@@ -25,18 +25,16 @@
         </div>
       </div>
       <div class="topbar-actions">
-        <span id="engine-status" class="status-pill status-loading">
+        <span id="engine-status" class="status-pill status-loading desktop-only">
           <span class="status-dot"></span>
           <span id="engine-status-text">Connecting…</span>
         </span>
-        <button id="btn-sound" class="btn btn-ghost btn-sm" title="Toggle turn &amp; solve sound effects">
-          🔊 Sound
-        </button>
-        <button id="btn-theme" class="btn btn-ghost btn-sm" title="Switch Light/Dark theme" aria-label="Switch Light/Dark theme">
-          ☀ Light
-        </button>
-        <button id="btn-share" class="btn btn-ghost btn-sm" title="Copy shareable link for current cube">
-          Share Link
+        <span id="mobile-status-pill" class="status-pill status-loading mobile-only" title="Solver engine status">
+          <span class="status-dot"></span>
+          <span id="mobile-status-short">…</span>
+        </span>
+        <button id="btn-menu-open" class="btn btn-secondary btn-sm" aria-label="Open menu" aria-expanded="false">
+          ☰ Menu
         </button>
       </div>
     </header>
@@ -56,8 +54,13 @@
               <span id="embed-status-text">Connecting…</span>
             </span>
           </div>
-          <div id="stage-mode-hint" class="mode-hint">
-            Drag a sticker to twist · Drag background to orbit
+          <div class="stage-overlay-right">
+            <div id="stage-mode-hint" class="mode-hint">
+              Drag a sticker to twist · Drag background to orbit
+            </div>
+            <button id="btn-embed-menu" class="btn btn-glass btn-sm embed-only" aria-label="Open menu">
+              ☰ Menu
+            </button>
           </div>
         </div>
 
@@ -98,7 +101,7 @@
               </div>
               <div class="timer-meta">
                 <span id="play-phase-badge" class="phase-tag">Free Play</span>
-                <label class="checkbox-inline" title="Enable 15-second WCA inspection countdown after scrambling">
+                <label class="checkbox-inline desktop-only" title="Enable 15-second WCA inspection countdown after scrambling">
                   <input id="chk-inspection" type="checkbox" />
                   <span>15s inspect</span>
                 </label>
@@ -112,11 +115,11 @@
               <span class="stat-label">Best</span>
               <span id="play-best" class="stat-value mono">—</span>
             </div>
-            <div class="stat-card">
+            <div class="stat-card desktop-only">
               <span class="stat-label">Ao5</span>
               <span id="play-ao5" class="stat-value mono stat-value-sm">—</span>
             </div>
-            <div class="stat-card">
+            <div class="stat-card desktop-only">
               <span class="stat-label">Ao12</span>
               <span id="play-ao12" class="stat-value mono stat-value-sm">—</span>
             </div>
@@ -136,7 +139,8 @@
           <div class="card">
             <div class="card-header">
               <span>Face Turns</span>
-              <span class="muted-xs">Keys: U D L R F B (Shift = ')</span>
+              <span class="muted-xs desktop-only">Keys: U D L R F B (Shift = ')</span>
+              <button id="btn-open-notation" class="link-btn mobile-only">? Notation</button>
             </div>
             <div class="move-pad">
               <button class="move-btn" data-move="U">U</button>
@@ -419,6 +423,102 @@
   </div>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Slide-Over Mobile / Settings Menu Drawer -->
+  <div id="mobile-menu" class="drawer-backdrop hidden" role="dialog" aria-modal="true" aria-label="Menu and Settings">
+    <div class="drawer-sheet">
+      <div class="drawer-header">
+        <div class="brand">
+          <span class="brand-cube" aria-hidden="true"></span>
+          <strong>Menu &amp; Settings</strong>
+        </div>
+        <button id="btn-menu-close" class="btn btn-ghost btn-sm" aria-label="Close menu">✕</button>
+      </div>
+
+      <div class="drawer-body">
+        <div class="card">
+          <div class="card-header">
+            <span>Solver Engine</span>
+          </div>
+          <span id="menu-engine-status" class="status-pill status-loading">
+            <span class="status-dot"></span>
+            <span id="menu-status-text">Connecting…</span>
+          </span>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span>Preferences</span>
+          </div>
+          <div class="menu-settings-list">
+            <div class="menu-row">
+              <span>Appearance</span>
+              <button id="btn-menu-theme" class="btn btn-secondary btn-sm">☀ Light</button>
+            </div>
+            <div class="menu-row">
+              <span>Sound Effects</span>
+              <button id="btn-menu-sound" class="btn btn-secondary btn-sm">🔊 Sound</button>
+            </div>
+            <label class="menu-row menu-row-check">
+              <span>WCA 15s Inspection</span>
+              <input id="chk-menu-inspection" type="checkbox" />
+            </label>
+            <button id="btn-menu-share" class="btn btn-outline-primary btn-sm full-width">
+              Copy Shareable Cube Link
+            </button>
+          </div>
+        </div>
+
+        <div id="menu-notation-section" class="card">
+          <div class="card-header">
+            <span>Notation Guide</span>
+          </div>
+          <div class="notation-body notation-body-compact">
+            <div class="notation-group">
+              <div class="notation-heading">Faces (looking straight at that face)</div>
+              <div class="notation-grid-3">
+                <span><kbd>U</kbd> Up (Top)</span>
+                <span><kbd>D</kbd> Down</span>
+                <span><kbd>L</kbd> Left</span>
+                <span><kbd>R</kbd> Right</span>
+                <span><kbd>F</kbd> Front</span>
+                <span><kbd>B</kbd> Back</span>
+              </div>
+            </div>
+            <div class="notation-group">
+              <div class="notation-heading">Turn Direction</div>
+              <div class="notation-grid-3">
+                <span><kbd>U</kbd> 90° CW</span>
+                <span><kbd>U'</kbd> 90° CCW</span>
+                <span><kbd>U2</kbd> 180°</span>
+              </div>
+            </div>
+            <div class="notation-group">
+              <div class="notation-heading">Whole-Cube Rotations</div>
+              <div class="notation-grid-3">
+                <span><kbd>X</kbd> like R</span>
+                <span><kbd>Y</kbd> like U</span>
+                <span><kbd>Z</kbd> like F</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span>Play Stats &amp; History</span>
+            <button id="btn-menu-clear-history" class="link-btn">Clear</button>
+          </div>
+          <div class="menu-stats-row">
+            <div><span class="stat-label">Best</span><strong id="menu-best" class="mono">—</strong></div>
+            <div><span class="stat-label">Ao5</span><strong id="menu-ao5" class="mono">—</strong></div>
+            <div><span class="stat-label">Ao12</span><strong id="menu-ao12" class="mono">—</strong></div>
+          </div>
+          <div id="menu-history-list" class="history-list mt-sm"></div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Camera Sticker Scanner Modal -->
   <div id="camera-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="scan-face-title">
