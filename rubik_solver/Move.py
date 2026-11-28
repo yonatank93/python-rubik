@@ -105,3 +105,21 @@ class Move(object):
             return None
 
         return Move(self.face + [None, "", "2", "'"][offset])
+
+
+def simplify_moves(moves):
+    """Collapse adjacent same-face moves using Move addition (e.g., U + U -> U2,
+    U + U' -> removed, Y*4 -> removed).
+    """
+    stack = []
+    for raw_move in moves:
+        m = raw_move if isinstance(raw_move, Move) else Move(str(raw_move))
+        while stack and stack[-1].face == m.face:
+            combined = stack.pop() + m
+            if combined is None:
+                m = None
+                break
+            m = combined
+        if m is not None:
+            stack.append(m)
+    return stack

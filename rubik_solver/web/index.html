@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Rubik's Cube — Play &amp; Solve</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-cube" aria-hidden="true"></span>
+        <div>
+          <h1>3D Rubik's Cube</h1>
+          <p class="subtitle">Virtual Cube &amp; Python Solver (Kociemba · CFOP · Beginner)</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="engine-status" class="status-pill status-loading">
+          <span class="status-dot"></span>
+          <span id="engine-status-text">Connecting…</span>
+        </span>
+        <button id="btn-sound" class="btn btn-ghost btn-sm" title="Toggle turn &amp; solve sound effects">
+          🔊 Sound
+        </button>
+        <button id="btn-theme" class="btn btn-ghost btn-sm" title="Switch Light/Dark theme" aria-label="Switch Light/Dark theme">
+          ☀ Light
+        </button>
+        <button id="btn-share" class="btn btn-ghost btn-sm" title="Copy shareable link for current cube">
+          Share Link
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Left: Interactive 3D Viewport -->
+      <section class="stage-panel" aria-label="3D Rubik's Cube Viewport">
+        <div id="cube-stage" class="cube-stage"></div>
+
+        <div class="stage-overlay-top">
+          <div class="camera-controls">
+            <button id="btn-cam-reset" class="btn btn-glass btn-sm" title="Reset 3D camera angle">
+              Reset View
+            </button>
+            <span id="embed-engine-pill" class="status-pill status-loading embed-only">
+              <span class="status-dot"></span>
+              <span id="embed-status-text">Connecting…</span>
+            </span>
+          </div>
+          <div id="stage-mode-hint" class="mode-hint">
+            Drag a sticker to twist · Drag background to orbit
+          </div>
+        </div>
+
+        <!-- Bottom Floating Banner (Solved / Hint / Active Replay Move) -->
+        <div id="stage-banner" class="stage-banner hidden">
+          <div class="banner-main">
+            <span id="banner-badge" class="banner-badge">R'</span>
+            <div class="banner-copy">
+              <div id="banner-title" class="banner-title">Turn Right face counter-clockwise 90°</div>
+              <div id="banner-sub" class="banner-sub">Step 1 of 20</div>
+            </div>
+          </div>
+          <button id="banner-action" class="btn btn-primary btn-sm hidden">Apply</button>
+        </div>
+      </section>
+
+      <!-- Right: Mode Controls Sidebar -->
+      <aside class="sidebar">
+        <nav class="mode-tabs" role="tablist" aria-label="Cube Modes">
+          <button class="mode-tab active" data-mode="play" role="tab" aria-selected="true">
+            Play
+          </button>
+          <button class="mode-tab" data-mode="paint" role="tab" aria-selected="false">
+            Paint Cube
+          </button>
+          <button class="mode-tab" data-mode="replay" role="tab" aria-selected="false">
+            Solve
+          </button>
+        </nav>
+
+        <!-- ==================== PLAY TAB ==================== -->
+        <section id="panel-play" class="tab-panel active">
+          <div class="stats-grid">
+            <div class="stat-card stat-card-wide">
+              <div>
+                <span class="stat-label">Timer</span>
+                <div id="play-timer" class="stat-value mono">00.00s</div>
+              </div>
+              <div class="timer-meta">
+                <span id="play-phase-badge" class="phase-tag">Free Play</span>
+                <label class="checkbox-inline" title="Enable 15-second WCA inspection countdown after scrambling">
+                  <input id="chk-inspection" type="checkbox" />
+                  <span>15s inspect</span>
+                </label>
+              </div>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Moves</span>
+              <span id="play-moves" class="stat-value mono">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Best</span>
+              <span id="play-best" class="stat-value mono">—</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Ao5</span>
+              <span id="play-ao5" class="stat-value mono stat-value-sm">—</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Ao12</span>
+              <span id="play-ao12" class="stat-value mono stat-value-sm">—</span>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button id="btn-play-scramble" class="btn btn-primary flex-1">Scramble</button>
+            <button id="btn-play-reset" class="btn btn-secondary">Reset</button>
+          </div>
+
+          <div class="btn-row">
+            <button id="btn-play-undo" class="btn btn-ghost flex-1" disabled>Undo</button>
+            <button id="btn-play-redo" class="btn btn-ghost flex-1" disabled>Redo</button>
+            <button id="btn-play-hint" class="btn btn-accent flex-1">Hint</button>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <span>Face Turns</span>
+              <span class="muted-xs">Keys: U D L R F B (Shift = ')</span>
+            </div>
+            <div class="move-pad">
+              <button class="move-btn" data-move="U">U</button>
+              <button class="move-btn" data-move="U'">U'</button>
+              <button class="move-btn" data-move="D">D</button>
+              <button class="move-btn" data-move="D'">D'</button>
+              <button class="move-btn" data-move="L">L</button>
+              <button class="move-btn" data-move="L'">L'</button>
+              <button class="move-btn" data-move="R">R</button>
+              <button class="move-btn" data-move="R'">R'</button>
+              <button class="move-btn" data-move="F">F</button>
+              <button class="move-btn" data-move="F'">F'</button>
+              <button class="move-btn" data-move="B">B</button>
+              <button class="move-btn" data-move="B'">B'</button>
+            </div>
+            <div class="card-header mt-sm">
+              <span>Rotate Whole Cube</span>
+              <span class="muted-xs">Keys: X Y Z</span>
+            </div>
+            <div class="move-pad move-pad-6">
+              <button class="move-btn move-btn-subtle" data-move="X">X</button>
+              <button class="move-btn move-btn-subtle" data-move="X'">X'</button>
+              <button class="move-btn move-btn-subtle" data-move="Y">Y</button>
+              <button class="move-btn move-btn-subtle" data-move="Y'">Y'</button>
+              <button class="move-btn move-btn-subtle" data-move="Z">Z</button>
+              <button class="move-btn move-btn-subtle" data-move="Z'">Z'</button>
+            </div>
+          </div>
+
+          <button id="btn-solve-from-play" class="btn btn-outline-primary full-width">
+            Solve From Current State →
+          </button>
+
+          <div id="play-history-card" class="card hidden">
+            <div class="card-header">
+              <span>Recent Solves</span>
+              <button id="btn-clear-history" class="link-btn">Clear</button>
+            </div>
+            <div id="play-history-list" class="history-list"></div>
+          </div>
+        </section>
+
+        <!-- ==================== PAINT / INPUT TAB ==================== -->
+        <section id="panel-paint" class="tab-panel">
+          <div class="card">
+            <div class="card-header">
+              <span>Active Color</span>
+              <span class="muted-xs">Keys: Y B R G O W</span>
+            </div>
+            <div id="color-palette" class="color-palette">
+              <button class="swatch" data-color="y" title="Yellow (U)">
+                <span class="swatch-dot c-y"></span>
+                <span class="swatch-code">Y</span>
+                <span class="swatch-count" data-count="y">9</span>
+              </button>
+              <button class="swatch" data-color="b" title="Blue (L)">
+                <span class="swatch-dot c-b"></span>
+                <span class="swatch-code">B</span>
+                <span class="swatch-count" data-count="b">9</span>
+              </button>
+              <button class="swatch active" data-color="r" title="Red (F)">
+                <span class="swatch-dot c-r"></span>
+                <span class="swatch-code">R</span>
+                <span class="swatch-count" data-count="r">9</span>
+              </button>
+              <button class="swatch" data-color="g" title="Green (R)">
+                <span class="swatch-dot c-g"></span>
+                <span class="swatch-code">G</span>
+                <span class="swatch-count" data-count="g">9</span>
+              </button>
+              <button class="swatch" data-color="o" title="Orange (B)">
+                <span class="swatch-dot c-o"></span>
+                <span class="swatch-code">O</span>
+                <span class="swatch-count" data-count="o">9</span>
+              </button>
+              <button class="swatch" data-color="w" title="White (D)">
+                <span class="swatch-dot c-w"></span>
+                <span class="swatch-code">W</span>
+                <span class="swatch-count" data-count="w">9</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Guided Face Entry + Auto-Infer Bottom -->
+          <div class="card">
+            <div class="card-header">
+              <span>Guided Entry</span>
+              <span id="guided-step-label" class="muted-xs">Tap face to focus camera</span>
+            </div>
+            <div class="guided-faces">
+              <button class="face-focus-btn" data-face="U">Top (U)</button>
+              <button class="face-focus-btn" data-face="L">Left (L)</button>
+              <button class="face-focus-btn" data-face="F">Front (F)</button>
+              <button class="face-focus-btn" data-face="R">Right (R)</button>
+              <button class="face-focus-btn" data-face="B">Back (B)</button>
+              <button class="face-focus-btn" data-face="D">Down (D)</button>
+            </div>
+            <div class="btn-row mt-sm">
+              <button id="btn-open-camera" class="btn btn-primary btn-sm flex-1" title="Scan your physical Rubik's cube using your webcam or phone camera">
+                📷 Scan Camera
+              </button>
+              <button id="btn-infer-bottom" class="btn btn-accent btn-sm flex-1" title="Deduce Bottom face from Top, Left, Front, Right, Back">
+                Auto-Infer Bottom
+              </button>
+            </div>
+            <div class="btn-row mt-sm">
+              <button id="btn-paint-clear" class="btn btn-ghost btn-sm flex-1" title="Reset stickers to blank (keep centers)">
+                Blank
+              </button>
+              <button id="btn-paint-solved" class="btn btn-ghost btn-sm flex-1">
+                Solved
+              </button>
+            </div>
+          </div>
+
+          <!-- Synced 2D Unfolded Net -->
+          <div class="card">
+            <div class="card-header">
+              <span>2D Cube Net (Synced)</span>
+              <span class="muted-xs">Click any tile to paint</span>
+            </div>
+            <div id="net-2d" class="net-2d" aria-label="2D Unfolded Cube Net"></div>
+          </div>
+
+          <!-- Live Validation Status -->
+          <div id="validation-box" class="validation-box valid">
+            <span id="validation-text">Valid solvable cube.</span>
+          </div>
+
+          <!-- 54-char String Import / Export -->
+          <div class="card">
+            <div class="card-header">
+              <span>Cube String (ULFRBD · 54 chars)</span>
+              <button id="btn-copy-str" class="link-btn">Copy</button>
+            </div>
+            <div class="input-row">
+              <input
+                id="cube-string-input"
+                type="text"
+                maxlength="54"
+                spellcheck="false"
+                autocomplete="off"
+                placeholder="54 characters (y/b/r/g/o/w)"
+              />
+              <button id="btn-apply-str" class="btn btn-secondary btn-sm">Load</button>
+            </div>
+          </div>
+
+          <button id="btn-solve-from-paint" class="btn btn-primary full-width">
+            Solve This Cube →
+          </button>
+        </section>
+
+        <!-- ==================== SOLVE / REPLAY TAB ==================== -->
+        <section id="panel-replay" class="tab-panel">
+          <div class="card">
+            <div class="card-header">
+              <span>Solver Method</span>
+              <label class="checkbox-inline">
+                <input id="chk-simplify" type="checkbox" checked />
+                <span>Simplify moves</span>
+              </label>
+            </div>
+            <div class="solver-picker">
+              <button class="solver-choice active" data-solver="Kociemba">
+                <strong>Kociemba</strong>
+                <span>~20 moves</span>
+              </button>
+              <button class="solver-choice" data-solver="CFOP">
+                <strong>CFOP</strong>
+                <span>Speedcube</span>
+              </button>
+              <button class="solver-choice" data-solver="Beginner">
+                <strong>Beginner</strong>
+                <span>Layer-by-layer</span>
+              </button>
+            </div>
+            <div class="btn-row mt-sm">
+              <button id="btn-run-solve" class="btn btn-primary flex-1">Solve Cube</button>
+              <button id="btn-compare-solvers" class="btn btn-secondary">Compare All 3</button>
+            </div>
+            <div id="compare-results" class="compare-results hidden"></div>
+          </div>
+
+          <!-- Playback Controls -->
+          <div id="replay-controls-card" class="card">
+            <div class="card-header">
+              <span id="replay-summary">No solution loaded</span>
+              <span id="replay-counter" class="mono muted-xs">0 / 0</span>
+            </div>
+
+            <input
+              id="replay-scrubber"
+              type="range"
+              min="0"
+              max="0"
+              value="0"
+              class="scrubber"
+              disabled
+            />
+
+            <div class="transport-row">
+              <button id="btn-seek-start" class="btn btn-ghost btn-icon" title="Start (Home)" disabled>⏮</button>
+              <button id="btn-step-back" class="btn btn-ghost btn-icon" title="Step Back (←)" disabled>⏪</button>
+              <button id="btn-play-pause" class="btn btn-primary flex-1" disabled>Play</button>
+              <button id="btn-step-fwd" class="btn btn-ghost btn-icon" title="Step Forward (→)" disabled>⏩</button>
+              <button id="btn-seek-end" class="btn btn-ghost btn-icon" title="End (End)" disabled>⏭</button>
+            </div>
+
+            <div class="speed-row">
+              <label for="speed-slider" class="muted-xs">Speed: <strong id="speed-label">1.0×</strong></label>
+              <input id="speed-slider" type="range" min="0.25" max="3" step="0.25" value="1" />
+              <label class="checkbox-inline" title="Add an extra pause after each move for following along with a real cube">
+                <input id="chk-hands-free" type="checkbox" />
+                <span>Hands-free</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Stage Chapters -->
+          <div id="stages-card" class="card hidden">
+            <div class="card-header">
+              <span>Stages</span>
+              <span class="muted-xs">Click to jump</span>
+            </div>
+            <div id="stage-pills" class="stage-pills"></div>
+          </div>
+
+          <!-- Move Timeline -->
+          <div id="moves-card" class="card hidden">
+            <div class="card-header">
+              <span>Solution Moves</span>
+              <button id="btn-copy-moves" class="link-btn">Copy</button>
+            </div>
+            <div id="moves-timeline" class="moves-timeline"></div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Camera Sticker Scanner Modal -->
+  <div id="camera-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="scan-face-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="scan-face-title">Step 1/6 — Top (U)</h2>
+          <p id="scan-face-tip" class="muted-xs">Hold Back edge up, Front edge down</p>
+        </div>
+        <button id="btn-scan-close" class="btn btn-ghost btn-sm" aria-label="Close scanner">✕</button>
+      </div>
+
+      <div class="scan-face-pills">
+        <button class="scan-face-pill active" data-scan-face="0">Top</button>
+        <button class="scan-face-pill" data-scan-face="1">Left</button>
+        <button class="scan-face-pill" data-scan-face="2">Front</button>
+        <button class="scan-face-pill" data-scan-face="3">Right</button>
+        <button class="scan-face-pill" data-scan-face="4">Back</button>
+        <button class="scan-face-pill" data-scan-face="5">Down</button>
+      </div>
+
+      <div class="scan-body">
+        <div class="camera-box">
+          <video id="scan-video" autoplay playsinline muted></video>
+          <div class="scan-reticle" aria-hidden="true">
+            <span></span><span></span><span></span>
+            <span></span><span></span><span></span>
+            <span></span><span></span><span></span>
+          </div>
+        </div>
+
+        <div class="scan-sidebar">
+          <div class="muted-xs">Detected 3×3 (tap any tile to fix)</div>
+          <div id="scan-preview-grid" class="scan-preview-grid"></div>
+          <div class="scan-options">
+            <label class="checkbox-inline">
+              <input id="chk-scan-mirror" type="checkbox" />
+              <span>Mirror</span>
+            </label>
+            <button id="btn-scan-switch" class="link-btn">Flip Camera</button>
+          </div>
+          <div class="btn-row">
+            <button id="btn-scan-freeze" class="btn btn-secondary btn-sm flex-1">Freeze Frame</button>
+          </div>
+          <button id="btn-scan-capture" class="btn btn-primary full-width">Capture Face</button>
+          <button id="btn-scan-infer" class="btn btn-accent btn-sm full-width hidden">
+            Auto-Infer Bottom &amp; Finish
+          </button>
+        </div>
+      </div>
+
+      <div id="scan-status" class="muted-xs scan-status">Align face inside the 3×3 grid.</div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
