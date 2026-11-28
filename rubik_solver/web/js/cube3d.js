@@ -152,13 +152,18 @@ export class RubiksCube3D {
     this.cameraTween = null;
     this.arrowGroup = null;
 
+    // Render-on-demand state (0% idle GPU/CPU)
+    this._rafId = null;
+    this._needsRender = false;
+    this._orbitInteracting = false;
+
     // Drag-to-twist pointer tracking
     this.pointerState = null;
 
     this._initScene();
     this._buildCube();
     this._bindEvents();
-    this._startLoop();
+    this._requestRender();
   }
 
   _initScene() {
@@ -202,6 +207,15 @@ export class RubiksCube3D {
     this.controls.minDistance = 4.6;
     this.controls.maxDistance = 14.5;
     this.controls.target.set(0, 0, 0);
+    this.controls.addEventListener("start", () => {
+      this._orbitInteracting = true;
+      this._requestRender();
+    });
+    this.controls.addEventListener("end", () => {
+      this._orbitInteracting = false;
+      this._requestRender();
+    });
+    this.controls.addEventListener("change", () => this._requestRender());
 
     this.cubeRoot = new THREE.Group();
     this.scene.add(this.cubeRoot);
@@ -346,6 +360,7 @@ export class RubiksCube3D {
       const col = si >= 0 && si < s.length ? s[si] : ".";
       this._applyStickerColor(sticker, col);
     }
+    this._requestRender();
     this.onStateChange(this.getState());
   }
 
@@ -353,6 +368,7 @@ export class RubiksCube3D {
     const key = COLOR_HEX[colorChar] !== undefined ? colorChar : ".";
     sticker.userData.colorKey = key;
     sticker.material.color.setHex(COLOR_HEX[key]);
+    this._requestRender();
   }
 
   setStickerByIndex(index, colorChar) {
@@ -419,6 +435,7 @@ export class RubiksCube3D {
     this.pivotGroup.rotation[parsed.axis] = parsed.angle;
     this.pivotGroup.updateMatrixWorld(true);
     this._detachFromPivot(affected);
+    this._requestRender();
   }
 
   cancelAnimations() {
@@ -497,6 +514,7 @@ export class RubiksCube3D {
       showArrow: next.showArrow,
       resolve: next.resolve,
     };
+    this._requestRender();
   }
 
   /**
@@ -556,6 +574,7 @@ export class RubiksCube3D {
 
     this.arrowHolder.add(group);
     this.arrowGroup = group;
+    this._requestRender();
   }
 
   clearMoveArrow() {
@@ -566,6 +585,7 @@ export class RubiksCube3D {
       });
       this.arrowHolder.remove(this.arrowGroup);
       this.arrowGroup = null;
+      this._requestRender();
     }
   }
 
@@ -587,6 +607,7 @@ export class RubiksCube3D {
       startTime: performance.now(),
       duration,
     };
+    this._requestRender();
   }
 
   resize() {
@@ -603,6 +624,7 @@ export class RubiksCube3D {
       this.camera.position.multiplyScalar(ratio);
       this._lastFramingScale = newScale;
     }
+    this._requestRender();
   }
 
   _raycastStickers(clientX, clientY) {
@@ -618,6 +640,7 @@ export class RubiksCube3D {
     if (this.hoveredSticker) {
       this.hoveredSticker.material.emissive.setHex(0x000000);
       this.hoveredSticker = null;
+      this._requestRender();
     }
   }
 
@@ -759,6 +782,7 @@ export class RubiksCube3D {
           if (target) {
             target.material.emissive.setHex(0x283548);
             this.hoveredSticker = target;
+            this._requestRender();
           }
         }
       }
@@ -790,42 +814,57 @@ export class RubiksCube3D {
     window.addEventListener("pointercancel", endPointer);
   }
 
-  _startLoop() {
-    const tick = (now) => {
-      requestAnimationFrame(tick);
+  _requestRender() {
+    this._needsRender = true;
+    if (this._rafId === null) {
+      this._rafId = requestAnimationFrame((now) => this._renderFrame(now));
+    }
+  }
 
-      if (this.currentAnim) {
-        const anim = this.currentAnim;
-        const rawT = Math.min(1, (now - anim.startTime) / anim.duration);
-        const eased = easeInOutCubic(rawT);
-        this.pivotGroup.rotation[anim.parsed.axis] = anim.parsed.angle * eased;
+  _renderFrame(now) {
+    this._rafId = null;
+    this._needsRender = false;
 
-        if (rawT >= 1) {
-          this.pivotGroup.rotation[anim.parsed.axis] = anim.parsed.angle;
-          this.pivotGroup.updateMatrixWorld(true);
-          this._detachFromPivot(anim.affected);
-          const done = anim.resolve;
-          this.currentAnim = null;
-          this.onStateChange(this.getState());
-          done();
-          this._pumpQueue();
-        }
+    if (this.currentAnim) {
+      const anim = this.currentAnim;
+      const rawT = Math.min(1, (now - anim.startTime) / anim.duration);
+      const eased = easeInOutCubic(rawT);
+      this.pivotGroup.rotation[anim.parsed.axis] = anim.parsed.angle * eased;
+
+      if (rawT >= 1) {
+        this.pivotGroup.rotation[anim.parsed.axis] = anim.parsed.angle;
+        this.pivotGroup.updateMatrixWorld(true);
+        this._detachFromPivot(anim.affected);
+        const done = anim.resolve;
+        this.currentAnim = null;
+        this.onStateChange(this.getState());
+        done();
+        this._pumpQueue();
       }
+    }
 
-      if (this.cameraTween) {
-        const tw = this.cameraTween;
-        const rawT = Math.min(1, (now - tw.startTime) / tw.duration);
-        const eased = easeInOutCubic(rawT);
-        this.camera.position.lerpVectors(tw.startPos, tw.endPos, eased);
-        this.camera.lookAt(0, 0, 0);
-        if (rawT >= 1) {
-          this.cameraTween = null;
-        }
+    if (this.cameraTween) {
+      const tw = this.cameraTween;
+      const rawT = Math.min(1, (now - tw.startTime) / tw.duration);
+      const eased = easeInOutCubic(rawT);
+      this.camera.position.lerpVectors(tw.startPos, tw.endPos, eased);
+      this.camera.lookAt(0, 0, 0);
+      if (rawT >= 1) {
+        this.cameraTween = null;
       }
+    }
 
-      this.controls.update();
-      this.renderer.render(this.scene, this.camera);
-    };
-    requestAnimationFrame(tick);
+    const controlsChanged = this.controls.update();
+    this.renderer.render(this.scene, this.camera);
+
+    if (
+      this.currentAnim ||
+      this.cameraTween ||
+      this._orbitInteracting ||
+      controlsChanged ||
+      this._needsRender
+    ) {
+      this._rafId = requestAnimationFrame((t) => this._renderFrame(t));
+    }
   }
 }
