@@ -14,6 +14,7 @@ import { SolverClient } from "./solverClient.js";
 import { PlayModeController, formatTime } from "./playMode.js";
 import { SolutionPlayer, describeMove } from "./player.js";
 import { SoundEffects } from "./sound.js";
+import { CameraScanner } from "./cameraScanner.js";
 
 const VALID_COLORS = ["y", "b", "r", "g", "o", "w"];
 const NET_FACES = [
@@ -70,6 +71,7 @@ const el = {
   // Paint tab
   net2d: document.getElementById("net-2d"),
   guidedStepLabel: document.getElementById("guided-step-label"),
+  btnOpenCamera: document.getElementById("btn-open-camera"),
   btnInferBottom: document.getElementById("btn-infer-bottom"),
   btnPaintClear: document.getElementById("btn-paint-clear"),
   btnPaintSolved: document.getElementById("btn-paint-solved"),
@@ -205,6 +207,43 @@ const cube3d = new RubiksCube3D(el.stage, {
 
 const playMode = new PlayModeController(cube3d, solverClient, renderPlayState, sound);
 const player = new SolutionPlayer(cube3d, renderReplayState, sound);
+
+const cameraScanner = new CameraScanner(
+  {
+    modal: document.getElementById("camera-modal"),
+    video: document.getElementById("scan-video"),
+    faceTitle: document.getElementById("scan-face-title"),
+    faceTip: document.getElementById("scan-face-tip"),
+    facePills: Array.from(document.querySelectorAll(".scan-face-pill")),
+    previewGrid: document.getElementById("scan-preview-grid"),
+    cameraStatus: document.getElementById("scan-status"),
+    chkMirror: document.getElementById("chk-scan-mirror"),
+    btnClose: document.getElementById("btn-scan-close"),
+    btnSwitchCam: document.getElementById("btn-scan-switch"),
+    btnFreeze: document.getElementById("btn-scan-freeze"),
+    btnCapture: document.getElementById("btn-scan-capture"),
+    btnInferFinish: document.getElementById("btn-scan-infer"),
+  },
+  {
+    onFaceCaptured: (offset, colors9, faceKey) => {
+      const chars = cube3d.getState().split("");
+      for (let i = 0; i < 9; i++) {
+        chars[offset + i] = colors9[i];
+      }
+      const nextState = chars.join("");
+      cube3d.setState(nextState);
+      cube3d.focusCamera(faceKey);
+      syncPaintDisplays(nextState);
+      scheduleValidation(nextState);
+    },
+    onInferBottom: () => runInferBottom(),
+    onFinish: () => {
+      cube3d.focusCamera("default");
+      scheduleValidation(cube3d.getState());
+    },
+    onToast: showToast,
+  }
+);
 
 // Build synced 2D unfolded net
 function build2DNet() {
@@ -535,6 +574,42 @@ function renderReplayState(snap) {
   }
 }
 
+// Infer bottom face from first 45 stickers (Top+Left+Front+Right+Back)
+async function runInferBottom() {
+  const current = cube3d.getState();
+  const first45 = current.slice(0, 45);
+  if (first45.includes(".")) {
+    showToast("Please finish painting Top, Left, Front, Right, and Back first.");
+    return false;
+  }
+  el.btnInferBottom.disabled = true;
+  try {
+    const res = await solverClient.inferBottom(first45);
+    if (!res.ok) {
+      showToast(res.error || "Could not infer bottom face.");
+      return false;
+    }
+    ambiguousBottomIndices = new Set(res.ambiguous_indices || []);
+    const updated = first45 + res.bottom;
+    cube3d.setState(updated);
+    cube3d.focusCamera("D");
+    scheduleValidation(updated);
+    if (res.complete) {
+      showToast("Bottom face automatically deduced!");
+    } else {
+      showToast(
+        `Deduced most of bottom face — fill highlighted edge(s): ${res.ambiguous_locations.join(", ")}`
+      );
+    }
+    return true;
+  } catch (err) {
+    showToast(`Inference error: ${err.message}`);
+    return false;
+  } finally {
+    el.btnInferBottom.disabled = false;
+  }
+}
+
 // Run solver and load into Replay player
 async function runSolve(method = selectedSolver, cubeStrOverride = null) {
   const startState = cubeStrOverride || cube3d.getState();
@@ -736,38 +811,11 @@ function bindUIEvents() {
     scheduleValidation(s);
   });
 
-  el.btnInferBottom.addEventListener("click", async () => {
-    const current = cube3d.getState();
-    const first45 = current.slice(0, 45);
-    if (first45.includes(".")) {
-      showToast("Please finish painting Top, Left, Front, Right, and Back first.");
-      return;
-    }
-    el.btnInferBottom.disabled = true;
-    try {
-      const res = await solverClient.inferBottom(first45);
-      if (!res.ok) {
-        showToast(res.error || "Could not infer bottom face.");
-        return;
-      }
-      ambiguousBottomIndices = new Set(res.ambiguous_indices || []);
-      const updated = first45 + res.bottom;
-      cube3d.setState(updated);
-      cube3d.focusCamera("D");
-      scheduleValidation(updated);
-      if (res.complete) {
-        showToast("Bottom face automatically deduced!");
-      } else {
-        showToast(
-          `Deduced most of bottom face — fill highlighted edge(s): ${res.ambiguous_locations.join(", ")}`
-        );
-      }
-    } catch (err) {
-      showToast(`Inference error: ${err.message}`);
-    } finally {
-      el.btnInferBottom.disabled = false;
-    }
-  });
+  if (el.btnOpenCamera) {
+    el.btnOpenCamera.addEventListener("click", () => cameraScanner.open(0));
+  }
+
+  el.btnInferBottom.addEventListener("click", () => runInferBottom());
 
   el.btnApplyStr.addEventListener("click", () => {
     const raw = el.cubeStringInput.value.trim().toLowerCase();

@@ -235,13 +235,18 @@
               <button class="face-focus-btn" data-face="D">Down (D)</button>
             </div>
             <div class="btn-row mt-sm">
+              <button id="btn-open-camera" class="btn btn-primary btn-sm flex-1" title="Scan your physical Rubik's cube using your webcam or phone camera">
+                📷 Scan Camera
+              </button>
               <button id="btn-infer-bottom" class="btn btn-accent btn-sm flex-1" title="Deduce Bottom face from Top, Left, Front, Right, Back">
                 Auto-Infer Bottom
               </button>
-              <button id="btn-paint-clear" class="btn btn-ghost btn-sm" title="Reset stickers to blank (keep centers)">
+            </div>
+            <div class="btn-row mt-sm">
+              <button id="btn-paint-clear" class="btn btn-ghost btn-sm flex-1" title="Reset stickers to blank (keep centers)">
                 Blank
               </button>
-              <button id="btn-paint-solved" class="btn btn-ghost btn-sm">
+              <button id="btn-paint-solved" class="btn btn-ghost btn-sm flex-1">
                 Solved
               </button>
             </div>
@@ -374,6 +379,60 @@
   </div>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Camera Sticker Scanner Modal -->
+  <div id="camera-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="scan-face-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="scan-face-title">Step 1/6 — Top (U)</h2>
+          <p id="scan-face-tip" class="muted-xs">Hold Back edge up, Front edge down</p>
+        </div>
+        <button id="btn-scan-close" class="btn btn-ghost btn-sm" aria-label="Close scanner">✕</button>
+      </div>
+
+      <div class="scan-face-pills">
+        <button class="scan-face-pill active" data-scan-face="0">Top</button>
+        <button class="scan-face-pill" data-scan-face="1">Left</button>
+        <button class="scan-face-pill" data-scan-face="2">Front</button>
+        <button class="scan-face-pill" data-scan-face="3">Right</button>
+        <button class="scan-face-pill" data-scan-face="4">Back</button>
+        <button class="scan-face-pill" data-scan-face="5">Down</button>
+      </div>
+
+      <div class="scan-body">
+        <div class="camera-box">
+          <video id="scan-video" autoplay playsinline muted></video>
+          <div class="scan-reticle" aria-hidden="true">
+            <span></span><span></span><span></span>
+            <span></span><span></span><span></span>
+            <span></span><span></span><span></span>
+          </div>
+        </div>
+
+        <div class="scan-sidebar">
+          <div class="muted-xs">Detected 3×3 (tap any tile to fix)</div>
+          <div id="scan-preview-grid" class="scan-preview-grid"></div>
+          <div class="scan-options">
+            <label class="checkbox-inline">
+              <input id="chk-scan-mirror" type="checkbox" />
+              <span>Mirror</span>
+            </label>
+            <button id="btn-scan-switch" class="link-btn">Flip Camera</button>
+          </div>
+          <div class="btn-row">
+            <button id="btn-scan-freeze" class="btn btn-secondary btn-sm flex-1">Freeze Frame</button>
+          </div>
+          <button id="btn-scan-capture" class="btn btn-primary full-width">Capture Face</button>
+          <button id="btn-scan-infer" class="btn btn-accent btn-sm full-width hidden">
+            Auto-Infer Bottom &amp; Finish
+          </button>
+        </div>
+      </div>
+
+      <div id="scan-status" class="muted-xs scan-status">Align face inside the 3×3 grid.</div>
+    </div>
+  </div>
 
   <script type="module" src="./js/app.js"></script>
 </body>
