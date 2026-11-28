@@ -109,6 +109,8 @@ const el = {
   btnShare: document.getElementById("btn-share"),
   btnTheme: document.getElementById("btn-theme"),
   btnSound: document.getElementById("btn-sound"),
+  movePadCaption: document.getElementById("move-pad-caption"),
+  notationGuide: document.getElementById("notation-guide"),
 };
 
 // App state
@@ -125,6 +127,9 @@ const THEME_KEY = "rubik_solver_theme";
 const urlParams = new URLSearchParams(window.location.search);
 if (urlParams.get("embed") === "1") {
   document.body.classList.add("embed-mode");
+  if (el.notationGuide) {
+    el.notationGuide.open = false;
+  }
 }
 
 function applyTheme(theme, persist = false) {
@@ -536,6 +541,7 @@ function renderReplayState(snap) {
         chip.type = "button";
         chip.className = "move-chip";
         chip.textContent = m;
+        chip.title = `${m}: ${describeMove(m)}`;
         chip.dataset.idx = String(idx);
         chip.addEventListener("click", () => player.seek(idx + 1));
         el.movesTimeline.appendChild(chip);
@@ -766,8 +772,40 @@ function bindUIEvents() {
     }
   });
 
+  const defaultCaption = "Hover any button to see its meaning & 3D arrow preview";
   document.querySelectorAll(".move-btn[data-move]").forEach((btn) => {
-    btn.addEventListener("click", () => playMode.performMove(btn.dataset.move));
+    const move = btn.dataset.move;
+    const desc = describeMove(move);
+    btn.title = `${move}: ${desc}`;
+    btn.addEventListener("click", () => playMode.performMove(move));
+
+    const previewMove = () => {
+      if (el.movePadCaption) {
+        el.movePadCaption.innerHTML = `<strong>${move}</strong><span>${desc}</span>`;
+      }
+      if (activeMode === "play" && !cube3d.isAnimating) {
+        cube3d.showMoveArrow(move);
+      }
+    };
+
+    const clearPreview = () => {
+      if (el.movePadCaption) {
+        el.movePadCaption.textContent = defaultCaption;
+      }
+      if (activeMode === "play" && !cube3d.isAnimating) {
+        const hintMove = playMode.lastHint && playMode.lastHint.move;
+        if (hintMove) {
+          cube3d.showMoveArrow(hintMove);
+        } else {
+          cube3d.clearMoveArrow();
+        }
+      }
+    };
+
+    btn.addEventListener("pointerenter", previewMove);
+    btn.addEventListener("focus", previewMove);
+    btn.addEventListener("pointerleave", clearPreview);
+    btn.addEventListener("blur", clearPreview);
   });
 
   el.btnSolveFromPlay.addEventListener("click", async () => {
