@@ -167,8 +167,10 @@ export class RubiksCube3D {
 
     this.scene = new THREE.Scene();
 
-    this.camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
-    this.camera.position.copy(CAMERA_PRESETS.default.pos);
+    const aspect = width / height;
+    this.camera = new THREE.PerspectiveCamera(38, aspect, 0.1, 100);
+    this._lastFramingScale = this._framingScale(aspect);
+    this.camera.position.copy(CAMERA_PRESETS.default.pos).multiplyScalar(this._lastFramingScale);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -198,7 +200,7 @@ export class RubiksCube3D {
     this.controls.dampingFactor = 0.08;
     this.controls.enablePan = false;
     this.controls.minDistance = 4.6;
-    this.controls.maxDistance = 12.5;
+    this.controls.maxDistance = 14.5;
     this.controls.target.set(0, 0, 0);
 
     this.cubeRoot = new THREE.Group();
@@ -567,14 +569,21 @@ export class RubiksCube3D {
     }
   }
 
+  _framingScale(aspect = this.camera ? this.camera.aspect : 1) {
+    if (aspect >= 1.0) return 1.0;
+    return Math.min(1.42, 1.0 / Math.max(0.7, aspect));
+  }
+
   /**
    * Smoothly orbit camera to a preset view ("default", "U", "L", "F", "R", "B", "D").
    */
   focusCamera(presetName = "default", duration = 420) {
     const preset = CAMERA_PRESETS[presetName] || CAMERA_PRESETS.default;
+    const scale = this._framingScale();
+    this._lastFramingScale = scale;
     this.cameraTween = {
       startPos: this.camera.position.clone(),
-      endPos: preset.pos.clone(),
+      endPos: preset.pos.clone().multiplyScalar(scale),
       startTime: performance.now(),
       duration,
     };
@@ -583,9 +592,17 @@ export class RubiksCube3D {
   resize() {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
-    this.camera.aspect = w / h;
+    const aspect = w / h;
+    this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+
+    const newScale = this._framingScale(aspect);
+    if (this._lastFramingScale && Math.abs(newScale - this._lastFramingScale) > 0.01) {
+      const ratio = newScale / this._lastFramingScale;
+      this.camera.position.multiplyScalar(ratio);
+      this._lastFramingScale = newScale;
+    }
   }
 
   _raycastStickers(clientX, clientY) {
