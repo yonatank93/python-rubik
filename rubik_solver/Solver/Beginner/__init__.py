@@ -9,11 +9,24 @@ from . import YellowFaceSolver
 
 
 class BeginnerSolver(Solver):
-    def solution(self):
+    STAGES = [
+        ("White Cross", WhiteCrossSolver.WhiteCrossSolver),
+        ("White Corners", WhiteFaceSolver.WhiteFaceSolver),
+        ("Second Layer", SecondLayerSolver.SecondLayerSolver),
+        ("Yellow Cross", YellowCrossSolver.YellowCrossSolver),
+        ("Yellow Face", YellowFaceSolver.YellowFaceSolver),
+    ]
+
+    def solution_by_stage(self):
         cube = copy.deepcopy(self.cube)
-        solution = WhiteCrossSolver.WhiteCrossSolver(cube).solution()
-        solution += WhiteFaceSolver.WhiteFaceSolver(cube).solution()
-        solution += SecondLayerSolver.SecondLayerSolver(cube).solution()
-        solution += YellowCrossSolver.YellowCrossSolver(cube).solution()
-        solution += YellowFaceSolver.YellowFaceSolver(cube).solution()
-        return [Move(m) for m in solution]
+        stages = []
+        for stage_name, stage_cls in self.STAGES:
+            moves = [Move(m) for m in stage_cls(cube).solution()]
+            stages.append((stage_name, moves))
+        return stages
+
+    def solution(self):
+        solution = []
+        for _, moves in self.solution_by_stage():
+            solution.extend(moves)
+        return solution

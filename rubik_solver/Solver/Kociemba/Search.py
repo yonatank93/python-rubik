@@ -1,11 +1,14 @@
 __author__ = "Victor"
 
+import threading
 import time
 
 from rubik_solver.Enums import Color
 import rubik_solver.FaceCube as FaceCube
 import rubik_solver.CoordCube as CoordCube
 from rubik_solver.CubieCube import DupedEdge
+
+_SEARCH_LOCK = threading.Lock()
 
 
 class DupedFacelet(Exception):
@@ -116,6 +119,11 @@ class Search(object):
             raise e
 
         # +++++++++++++++++++++++ initialization ++++++++++++++++++++++++++++++
+        with _SEARCH_LOCK:
+            return Search._solution_locked(cc, maxDepth, timeOut, useSeparator)
+
+    @staticmethod
+    def _solution_locked(cc, maxDepth, timeOut, useSeparator=False):
         c = CoordCube.CoordCube(cc)
 
         Search.po[0] = 0

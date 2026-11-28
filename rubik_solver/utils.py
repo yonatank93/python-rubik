@@ -10,7 +10,7 @@ center_indices = [4, 13, 22, 31, 40, 49]
 # bottom-front-left, bottom-front-right, bottom-back-left, bottom-back-right
 corner_indices = [
     [9, 38, 0],
-    [28, 27, 2],
+    [29, 36, 2],
     [18, 11, 6],
     [27, 20, 8],
     [17, 24, 45],
@@ -92,13 +92,18 @@ def infer_bottom_corners(faces_no_bottom):
     return missing_corner_colors_bottom
 
 
-def infer_bottom_edges(faces_no_bottom):
+def infer_bottom_edges_pure(faces_no_bottom):
+    """Infer as many bottom-face edge colors as possible without interactive I/O.
+
+    Returns (edge_colors, remaining_missing_edges, bottom_known_edges) where any
+    unresolved edge has "" in edge_colors.
+    """
     # First, let's look at what complete edges we have so far in the cube
     known_edges = []
     for idx in edge_indices[:-4]:  # Exclude the bottom face
         known_edges.append("".join([faces_no_bottom[ii] for ii in idx]))
     # From this information, let's list the missing edges
-    missing_edges = edge_doublets.copy()  # So we can remove stuffs[]
+    missing_edges = edge_doublets.copy()
     for edge in known_edges:
         for candidate in missing_edges:
             if are_cyclic_equivalent(edge, candidate):
@@ -109,24 +114,96 @@ def infer_bottom_edges(faces_no_bottom):
     for idx in edge_indices[-4:]:
         bottom_known_edges.append(str(faces_no_bottom)[idx[0]])
 
-    # Finally, let's do the search
     missing_edge_colors_bottom = ["", "", "", ""]
     while len(missing_edges) > 0:
         state_changed = False
         for ii, edge in enumerate(bottom_known_edges):
             if missing_edge_colors_bottom[ii] == "":
-                # What possibility do we have?
                 poss = [edge in elem for elem in missing_edges]
                 if sum(poss) == 1:  # There is only 1 option, that must be it.
                     correct_edge = missing_edges[poss.index(True)]
-                    # Remove this corner from the list of missing corner, since we have
-                    # found it
                     missing_edges.remove(correct_edge)
-                    # Get the missing color
                     missing_edge_colors_bottom[ii] = correct_edge.replace(edge, "")
                     state_changed = True
-            else:
-                continue
+        if not state_changed:
+            break
+
+    return missing_edge_colors_bottom, missing_edges, bottom_known_edges
+
+
+def infer_bottom_face(faces_no_bottom):
+    """Pure bottom-face inference for programmatic/web callers.
+
+    Accepts the 45-character string for Top+Left+Front+Right+Back.
+    Returns a dict with:
+      - bottom: 9-character string ('.' for any unresolved edge sticker)
+      - ambiguous_indices: list of 0..8 indices within the bottom face that could not be deduced
+      - ambiguous_locations: human-readable labels for ambiguous_indices
+      - complete: True if all 9 stickers were inferred cleanly
+    """
+    faces_no_bottom = faces_no_bottom.lower()
+    if len(faces_no_bottom) != 45:
+        raise ValueError("Expected 45 stickers for top+left+front+right+back faces")
+
+    bottom_center = infer_bottom_center(faces_no_bottom)
+    bottom_corners = infer_bottom_corners(faces_no_bottom)
+    if len(bottom_corners) != 4:
+        raise ValueError(
+            "Could not deduce all 4 bottom corners — check stickers on the first 5 faces."
+        )
+
+    bottom_edges, _, _ = infer_bottom_edges_pure(faces_no_bottom)
+
+    # Bottom face layout:
+    # 0: corner[0] (DFL), 1: edge[0] (DF), 2: corner[1] (DFR)
+    # 3: edge[1] (DL),    4: center (D),   5: edge[2] (DR)
+    # 6: corner[2] (DBL), 7: edge[3] (DB), 8: corner[3] (DBR)
+    edge_slot_to_face_idx = [1, 3, 5, 7]
+    ambiguous_indices = []
+    ambiguous_locations = []
+    resolved_edges = []
+    for slot, col in enumerate(bottom_edges):
+        if col == "":
+            resolved_edges.append(".")
+            ambiguous_indices.append(edge_slot_to_face_idx[slot])
+            ambiguous_locations.append(bottom_locs[slot])
+        else:
+            resolved_edges.append(col)
+
+    bottom_str = (
+        bottom_corners[0]
+        + resolved_edges[0]
+        + bottom_corners[1]
+        + resolved_edges[1]
+        + bottom_center
+        + resolved_edges[2]
+        + bottom_corners[2]
+        + resolved_edges[3]
+        + bottom_corners[3]
+    )
+    return {
+        "bottom": bottom_str,
+        "ambiguous_indices": ambiguous_indices,
+        "ambiguous_locations": ambiguous_locations,
+        "complete": len(ambiguous_indices) == 0,
+    }
+
+
+def infer_bottom_edges(faces_no_bottom):
+    missing_edge_colors_bottom, missing_edges, bottom_known_edges = (
+        infer_bottom_edges_pure(faces_no_bottom)
+    )
+
+    while len(missing_edges) > 0:
+        state_changed = False
+        for ii, edge in enumerate(bottom_known_edges):
+            if missing_edge_colors_bottom[ii] == "":
+                poss = [edge in elem for elem in missing_edges]
+                if sum(poss) == 1:
+                    correct_edge = missing_edges[poss.index(True)]
+                    missing_edges.remove(correct_edge)
+                    missing_edge_colors_bottom[ii] = correct_edge.replace(edge, "")
+                    state_changed = True
 
         if not state_changed:
             # Request for input from user
