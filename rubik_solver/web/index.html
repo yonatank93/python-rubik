@@ -164,6 +164,9 @@
               <button class="move-btn move-btn-subtle" data-move="Z">Z</button>
               <button class="move-btn move-btn-subtle" data-move="Z'">Z'</button>
             </div>
+            <div id="move-pad-caption" class="move-pad-caption">
+              Hover any button to see its meaning &amp; 3D arrow preview
+            </div>
           </div>
 
           <button id="btn-solve-from-play" class="btn btn-outline-primary full-width">
@@ -374,6 +377,43 @@
             <div id="moves-timeline" class="moves-timeline"></div>
           </div>
         </section>
+
+        <!-- Persistent Collapsible Notation Guide -->
+        <details id="notation-guide" class="notation-guide" open>
+          <summary class="notation-summary">
+            <span>Notation Guide</span>
+            <span class="muted-xs">Faces · Modifiers · Rotations</span>
+          </summary>
+          <div class="notation-body">
+            <div class="notation-group">
+              <div class="notation-heading">Faces (looking straight at that face)</div>
+              <div class="notation-grid-3">
+                <span><kbd>U</kbd> Up (Top)</span>
+                <span><kbd>D</kbd> Down</span>
+                <span><kbd>L</kbd> Left</span>
+                <span><kbd>R</kbd> Right</span>
+                <span><kbd>F</kbd> Front</span>
+                <span><kbd>B</kbd> Back</span>
+              </div>
+            </div>
+            <div class="notation-group">
+              <div class="notation-heading">Turn Direction</div>
+              <div class="notation-grid-3">
+                <span><kbd>U</kbd> 90° CW</span>
+                <span><kbd>U'</kbd> 90° CCW</span>
+                <span><kbd>U2</kbd> 180°</span>
+              </div>
+            </div>
+            <div class="notation-group">
+              <div class="notation-heading">Whole-Cube Rotations</div>
+              <div class="notation-grid-3">
+                <span><kbd>X</kbd> like R</span>
+                <span><kbd>Y</kbd> like U</span>
+                <span><kbd>Z</kbd> like F</span>
+              </div>
+            </div>
+          </div>
+        </details>
       </aside>
     </main>
   </div>
