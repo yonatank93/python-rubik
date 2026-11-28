@@ -1,0 +1,54 @@
+name: Deploy 3D Rubik's Cube to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - other_input_format
+      - web-3d-ui
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run core and web API unit tests
+        run: |
+          python -m unittest tests/test_Move.py tests/test_Cubie.py tests/test_RigidRotation.py tests/test_web_api.py
+
+      - name: Build static GitHub Pages bundle
+        run: |
+          python scripts/build_pages.py --output dist_pages
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist_pages
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

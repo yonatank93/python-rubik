@@ -181,7 +181,32 @@ def main(argv=None):
         choices=METHODS.keys(),
         help="Solver method to use",
     )
+    arg_parser.add_argument(
+        "--ui",
+        dest="launch_ui",
+        action="store_true",
+        help="Launch the interactive 3D web interface in your browser",
+    )
+    arg_parser.add_argument(
+        "--port",
+        dest="port",
+        type=int,
+        default=8000,
+        help="Port for the local 3D web interface (default: 8000)",
+    )
+    arg_parser.add_argument(
+        "--no-browser",
+        dest="no_browser",
+        action="store_true",
+        help="Start the local 3D web server without opening a browser window",
+    )
     args = arg_parser.parse_args(argv)
+
+    if args.launch_ui:
+        from .server import run_server
+
+        run_server(port=args.port, open_browser=not args.no_browser)
+        return
 
     if args.cube is None:
         if args.per_side_input:
