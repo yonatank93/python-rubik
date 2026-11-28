@@ -1,6 +1,10 @@
 # Static GitHub Pages build output
 dist_pages/
 
+# Local virtual environment & test caches
+rubik_env/
+.pytest_cache/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
