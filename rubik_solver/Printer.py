@@ -1,7 +1,3 @@
-import time
-import math
-
-
 class bcolors:
     BLUE = "\033[44m"
     GREEN = "\033[102m"

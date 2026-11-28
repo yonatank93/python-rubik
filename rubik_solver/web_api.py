@@ -6,7 +6,7 @@ can be called directly from:
   2. rubik_solver/web/js/pyodideWorker.js (static GitHub Pages via Pyodide)
 """
 
-from collections import Counter, deque
+from collections import deque
 import random
 import time
 
@@ -182,7 +182,7 @@ def validate_cube(cube_str):
             "counts": counts,
         }
 
-    is_solved = _build_cube(s).to_naive_cube().is_solved()
+    is_solved = cube.to_naive_cube().is_solved()
     return {
         "valid": True,
         "error_code": None,
