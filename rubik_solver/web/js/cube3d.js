@@ -14,6 +14,7 @@
 
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 export const SOLVED_CUBE = "yyyyyyyyybbbbbbbbbrrrrrrrrrgggggggggooooooooowwwwwwwww";
 
@@ -117,7 +118,7 @@ function gridFaceToIndex(x, y, z, face) {
   }
 }
 
-function createRoundedStickerGeometry(size = 0.84, radius = 0.1) {
+function createRoundedStickerGeometry(size = 0.82, radius = 0.1) {
   const s = size / 2;
   const r = Math.min(radius, s * 0.45);
   const shape = new THREE.Shape();
@@ -131,33 +132,6 @@ function createRoundedStickerGeometry(size = 0.84, radius = 0.1) {
   shape.lineTo(-s, -s + r);
   shape.quadraticCurveTo(-s, -s, -s + r, -s);
   return new THREE.ShapeGeometry(shape, 5);
-}
-
-function createRoundedCubieGeometry(size = 0.94, radius = 0.08, segments = 3) {
-  // Lightweight chamfered box via ExtrudeGeometry
-  const inner = size - 2 * radius;
-  const s = inner / 2;
-  const shape = new THREE.Shape();
-  shape.moveTo(-s, -s - radius);
-  shape.lineTo(s, -s - radius);
-  shape.quadraticCurveTo(s + radius, -s - radius, s + radius, -s);
-  shape.lineTo(s + radius, s);
-  shape.quadraticCurveTo(s + radius, s + radius, s, s + radius);
-  shape.lineTo(-s, s + radius);
-  shape.quadraticCurveTo(-s - radius, s + radius, -s - radius, s);
-  shape.lineTo(-s - radius, -s);
-  shape.quadraticCurveTo(-s - radius, -s - radius, -s, -s - radius);
-
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: inner,
-    bevelEnabled: true,
-    bevelSegments: segments,
-    steps: 1,
-    bevelSize: radius,
-    bevelThickness: radius,
-  });
-  geo.center();
-  return geo;
 }
 
 export class RubiksCube3D {
@@ -240,13 +214,13 @@ export class RubiksCube3D {
     this.pointerNDC = new THREE.Vector2();
 
     // Shared geometries/materials
-    this.cubieGeo = createRoundedCubieGeometry(0.95, 0.07, 2);
+    this.cubieGeo = new RoundedBoxGeometry(0.94, 0.94, 0.94, 4, 0.08);
     this.bodyMat = new THREE.MeshStandardMaterial({
       color: 0x0f172a,
       roughness: 0.42,
       metalness: 0.08,
     });
-    this.stickerGeo = createRoundedStickerGeometry(0.82, 0.09);
+    this.stickerGeo = createRoundedStickerGeometry(0.8, 0.09);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.container);
@@ -260,7 +234,7 @@ export class RubiksCube3D {
     this.cubies = [];
     this.stickerMeshes = [];
 
-    const offset = 0.486;
+    const offset = 0.476;
     const faceConfigs = [
       { face: "U", check: (x, y, z) => y === 1, pos: [0, offset, 0], rot: [-Math.PI / 2, 0, 0], localNormal: new THREE.Vector3(0, 1, 0) },
       { face: "D", check: (x, y, z) => y === -1, pos: [0, -offset, 0], rot: [Math.PI / 2, 0, 0], localNormal: new THREE.Vector3(0, -1, 0) },
