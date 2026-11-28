@@ -11,9 +11,15 @@ Outputs `dist_pages/` containing:
 import argparse
 import os
 import shutil
+import sys
 import zipfile
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
+
+from rubik_solver.CoordCube import CoordCube
+
 PKG_DIR = os.path.join(REPO_ROOT, "rubik_solver")
 WEB_DIR = os.path.join(PKG_DIR, "web")
 COORD_DIR = os.path.join(PKG_DIR, "CoordCube")
@@ -49,22 +55,18 @@ def build_pages(output_dir):
                 rel_path = os.path.relpath(abs_path, REPO_ROOT)
                 zf.write(abs_path, arcname=rel_path)
 
-    # 4. Package Kociemba CSV pruning/move tables into a compact zip archive
-    tables_zip_path = os.path.join(assets_dir, "kociemba_tables.zip")
-    with zipfile.ZipFile(
-        tables_zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
-    ) as zf:
-        for fname in sorted(os.listdir(COORD_DIR)):
-            if not fname.endswith(".csv"):
-                continue
-            abs_path = os.path.join(COORD_DIR, fname)
-            zf.write(abs_path, arcname=fname)
+    # 4. Pack all 12 Kociemba tables into a compact zlib-compressed binary blob
+    #    (much smaller download & ~10x faster to parse in Pyodide than raw CSVs)
+    tables_bin_path = os.path.join(assets_dir, "kociemba_tables.bin.zlib")
+    bin_blob = CoordCube.export_binary_tables()
+    with open(tables_bin_path, "wb") as fh:
+        fh.write(bin_blob)
 
     lite_kb = os.path.getsize(lite_zip_path) / 1024
-    tables_mb = os.path.getsize(tables_zip_path) / (1024 * 1024)
+    tables_mb = os.path.getsize(tables_bin_path) / (1024 * 1024)
     print(f"Built GitHub Pages bundle in {output_dir}")
-    print(f"  - assets/rubik_solver_lite.zip: {lite_kb:.1f} KB")
-    print(f"  - assets/kociemba_tables.zip:   {tables_mb:.2f} MB")
+    print(f"  - assets/rubik_solver_lite.zip:    {lite_kb:.1f} KB")
+    print(f"  - assets/kociemba_tables.bin.zlib: {tables_mb:.2f} MB")
     return output_dir
 
 

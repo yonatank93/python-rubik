@@ -13,6 +13,7 @@ const PYODIDE_INDEX_URL = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
 let pyodide = null;
 let baseUrl = "./";
 let kociembaTablesLoaded = false;
+let kociembaLoadPromise = null;
 
 function postStatus(state, label, extra = {}) {
   self.postMessage({ type: "status", state, label, ...extra });
@@ -42,22 +43,37 @@ from rubik_solver.CoordCube import CoordCube
   `);
 }
 
-async function ensureKociembaTables() {
+async function ensureKociembaTables(silent = false) {
   if (kociembaTablesLoaded) return;
-  postStatus("loading", "Downloading Kociemba tables (~3.5 MB)…");
-  const resp = await fetch(`${baseUrl}assets/kociemba_tables.zip`);
-  if (!resp.ok) {
-    throw new Error(`Could not fetch kociemba_tables.zip (${resp.status})`);
+  if (kociembaLoadPromise) return kociembaLoadPromise;
+
+  kociembaLoadPromise = (async () => {
+    if (!silent) {
+      postStatus("loading", "Downloading Kociemba tables…");
+    }
+    const resp = await fetch(`${baseUrl}assets/kociemba_tables.bin.zlib`);
+    if (!resp.ok) {
+      throw new Error(`Could not fetch kociemba_tables.bin.zlib (${resp.status})`);
+    }
+    const buf = new Uint8Array(await resp.arrayBuffer());
+    if (!silent) {
+      postStatus("loading", "Loading Kociemba tables…");
+    }
+    pyodide.globals.set("_kociemba_bin_bytes", buf);
+    await pyodide.runPythonAsync(`
+CoordCube.ensure_loaded(bin_bytes=bytes(_kociemba_bin_bytes.to_py()))
+del _kociemba_bin_bytes
+    `);
+    kociembaTablesLoaded = true;
+    postStatus("ready", "Browser Python (Kociemba ready)", { kociembaReady: true });
+  })();
+
+  try {
+    await kociembaLoadPromise;
+  } catch (err) {
+    kociembaLoadPromise = null;
+    throw err;
   }
-  const buf = new Uint8Array(await resp.arrayBuffer());
-  postStatus("loading", "Initializing Kociemba tables…");
-  pyodide.globals.set("_kociemba_zip_bytes", buf);
-  await pyodide.runPythonAsync(`
-CoordCube.ensure_loaded(zip_bytes=bytes(_kociemba_zip_bytes.to_py()))
-del _kociemba_zip_bytes
-  `);
-  kociembaTablesLoaded = true;
-  postStatus("ready", "Browser Python (Kociemba ready)", { kociembaReady: true });
 }
 
 async function runPythonJson(code, vars = {}) {
@@ -74,6 +90,12 @@ self.onmessage = async (event) => {
     if (action === "init") {
       await initPyodide(payload.baseUrl);
       self.postMessage({ id, ok: true, result: { ready: true } });
+      return;
+    }
+
+    if (action === "prefetchKociemba") {
+      await ensureKociembaTables(true);
+      self.postMessage({ id, ok: true, result: { kociembaReady: true } });
       return;
     }
 

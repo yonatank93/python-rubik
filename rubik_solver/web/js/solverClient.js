@@ -105,6 +105,12 @@ export class SolverClient {
             mode: "pyodide",
             label: "Browser Python (Pyodide)",
           });
+          // Quietly warm up compact Kociemba binary tables in background after short idle
+          setTimeout(() => {
+            if (!this.kociembaReady) {
+              this._callWorker("prefetchKociemba", {}).catch(() => {});
+            }
+          }, 1200);
           resolve();
         })
         .catch((err) => {

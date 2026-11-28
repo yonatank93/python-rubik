@@ -1,9 +1,29 @@
+from array import array
 import io
 import os
+import struct
+import sys
 import threading
 import zipfile
+import zlib
 
 from ..CubieCube import CubieCube
+
+_BIN_MAGIC = b"RKTB0001"
+_BINARY_TABLE_SPECS = [
+    ("twistMove", "H", True),
+    ("flipMove", "H", True),
+    ("FRtoBR_Move", "H", True),
+    ("URFtoDLF_Move", "H", True),
+    ("URtoDF_Move", "I", True),
+    ("URtoUL_Move", "H", True),
+    ("UBtoDF_Move", "H", True),
+    ("MergeURtoULandUBtoDF", "h", True),
+    ("Slice_URFtoDLF_Parity_Prun", "B", False),
+    ("Slice_URtoDF_Parity_Prun", "B", False),
+    ("Slice_Twist_Prun", "B", False),
+    ("Slice_Flip_Prun", "B", False),
+]
 
 _TABLE_ATTRS = frozenset(
     {
@@ -391,16 +411,102 @@ def build_slice_flip_prun():
     return slice_flip_prun
 
 
-def _load_tables(cls, zip_bytes=None):
+def export_binary_tables(cls):
+    """Serialize all 12 CoordCube tables into a compact zlib-compressed binary blob."""
+    cls.ensure_loaded()
+    buf = io.BytesIO()
+    buf.write(_BIN_MAGIC)
+    buf.write(struct.pack("<H", len(_BINARY_TABLE_SPECS)))
+
+    for attr_name, typecode, is_matrix in _BINARY_TABLE_SPECS:
+        data = getattr(cls, attr_name)
+        name_bytes = attr_name.encode("utf-8")
+        if is_matrix:
+            rows = len(data)
+            cols = len(data[0]) if rows else 0
+            flat = array(typecode)
+            for row in data:
+                flat.extend(row)
+        else:
+            rows = len(data)
+            cols = 0
+            flat = array(typecode, data)
+
+        if sys.byteorder != "little" and flat.itemsize > 1:
+            flat.byteswap()
+        raw = flat.tobytes()
+        buf.write(
+            struct.pack(
+                "<H1sIII",
+                len(name_bytes),
+                typecode.encode("ascii"),
+                rows,
+                cols,
+                len(raw),
+            )
+        )
+        buf.write(name_bytes)
+        buf.write(raw)
+
+    return zlib.compress(buf.getvalue(), level=9)
+
+
+def _load_from_binary_bytes(cls, bin_bytes):
+    raw_all = zlib.decompress(bin_bytes)
+    mv = memoryview(raw_all)
+    if bytes(mv[:8]) != _BIN_MAGIC:
+        raise ValueError("Invalid CoordCube binary table header")
+    offset = 8
+    (table_count,) = struct.unpack_from("<H", mv, offset)
+    offset += 2
+
+    for _ in range(table_count):
+        name_len, tc_bytes, rows, cols, byte_len = struct.unpack_from(
+            "<H1sIII", mv, offset
+        )
+        offset += struct.calcsize("<H1sIII")
+        attr_name = bytes(mv[offset : offset + name_len]).decode("utf-8")
+        offset += name_len
+        payload = mv[offset : offset + byte_len]
+        offset += byte_len
+
+        typecode = tc_bytes.decode("ascii")
+        if cols == 0:
+            if typecode == "B":
+                setattr(cls, attr_name, bytearray(payload))
+            else:
+                arr = array(typecode)
+                arr.frombytes(payload)
+                if sys.byteorder != "little" and arr.itemsize > 1:
+                    arr.byteswap()
+                setattr(cls, attr_name, arr)
+        else:
+            arr = array(typecode)
+            arr.frombytes(payload)
+            if sys.byteorder != "little" and arr.itemsize > 1:
+                arr.byteswap()
+            matrix = [arr[r * cols : (r + 1) * cols] for r in range(rows)]
+            setattr(cls, attr_name, matrix)
+
+
+def _load_tables(cls, zip_bytes=None, bin_bytes=None):
     if cls._loaded:
         return
     with cls._load_lock:
         if cls._loaded:
             return
+        if bin_bytes is not None:
+            _load_from_binary_bytes(cls, bin_bytes)
+            cls._loaded = True
+            return
         zf = None
         try:
             if zip_bytes is not None:
                 zf = zipfile.ZipFile(io.BytesIO(zip_bytes), "r")
+                if "kociemba_tables.bin.zlib" in zf.namelist():
+                    _load_from_binary_bytes(cls, zf.read("kociemba_tables.bin.zlib"))
+                    cls._loaded = True
+                    return
             cls.twistMove = read_or_func_matrix("twist_move.csv", build_twist_move, zf)
             cls.flipMove = read_or_func_matrix("flip_move.csv", build_flip_move, zf)
             cls.FRtoBR_Move = read_or_func_matrix(
@@ -446,3 +552,4 @@ def _load_tables(cls, zip_bytes=None):
 
 
 CoordCube.ensure_loaded = classmethod(_load_tables)
+CoordCube.export_binary_tables = classmethod(export_binary_tables)

@@ -197,36 +197,52 @@ class TestServerAndPagesBuild(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
-    def test_build_pages_bundle_and_zip_table_loading(self):
+    def test_build_pages_bundle_and_binary_table_loading(self):
         from scripts.build_pages import build_pages
+
+        # Snapshot original CSV-loaded tables for bit-exact comparison
+        CoordCube.ensure_loaded()
+        ref_twist = [list(row) for row in CoordCube.twistMove]
+        ref_ur_to_df = [list(row) for row in CoordCube.URtoDF_Move]
+        ref_merge = [list(row) for row in CoordCube.MergeURtoULandUBtoDF]
+        ref_prun = list(CoordCube.Slice_Flip_Prun)
 
         with tempfile.TemporaryDirectory() as tmpdir:
             build_pages(tmpdir)
             self.assertTrue(os.path.exists(os.path.join(tmpdir, "index.html")))
             self.assertTrue(os.path.exists(os.path.join(tmpdir, ".nojekyll")))
             lite_zip = os.path.join(tmpdir, "assets", "rubik_solver_lite.zip")
-            tables_zip = os.path.join(tmpdir, "assets", "kociemba_tables.zip")
+            tables_bin = os.path.join(tmpdir, "assets", "kociemba_tables.bin.zlib")
             self.assertTrue(os.path.exists(lite_zip))
-            self.assertTrue(os.path.exists(tables_zip))
+            self.assertTrue(os.path.exists(tables_bin))
 
             with zipfile.ZipFile(lite_zip, "r") as zf:
                 names = zf.namelist()
                 self.assertIn("rubik_solver/web_api.py", names)
                 self.assertFalse(any(n.endswith(".csv") for n in names))
 
-            with zipfile.ZipFile(tables_zip, "r") as zf:
-                csvs = zf.namelist()
-                self.assertEqual(len(csvs), 12)
-
-            # Verify CoordCube can load directly from zip bytes
-            with open(tables_zip, "rb") as fh:
-                zip_bytes = fh.read()
+            # Verify CoordCube loads cleanly & bit-identically from binary blob
+            with open(tables_bin, "rb") as fh:
+                bin_bytes = fh.read()
             prev_loaded = CoordCube._loaded
             try:
                 CoordCube._loaded = False
-                CoordCube.ensure_loaded(zip_bytes=zip_bytes)
+                CoordCube.ensure_loaded(bin_bytes=bin_bytes)
                 self.assertTrue(CoordCube._loaded)
-                self.assertEqual(len(CoordCube.twistMove), CoordCube.N_TWIST)
+                self.assertEqual([list(r) for r in CoordCube.twistMove], ref_twist)
+                self.assertEqual([list(r) for r in CoordCube.URtoDF_Move], ref_ur_to_df)
+                self.assertEqual(
+                    [list(r) for r in CoordCube.MergeURtoULandUBtoDF], ref_merge
+                )
+                self.assertEqual(list(CoordCube.Slice_Flip_Prun), ref_prun)
+
+                # Confirm Kociemba actually solves with binary-loaded tables
+                scr = web_api.scramble_cube(seed=55, length=20)["cube"]
+                sol = web_api.solve_cube(scr, method="Kociemba")
+                self.assertTrue(sol["ok"])
+                self.assertTrue(
+                    _apply_moves(scr, sol["moves"]).to_naive_cube().is_solved()
+                )
             finally:
                 CoordCube._loaded = prev_loaded
 
