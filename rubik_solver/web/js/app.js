@@ -111,6 +111,27 @@ const el = {
   btnSound: document.getElementById("btn-sound"),
   movePadCaption: document.getElementById("move-pad-caption"),
   notationGuide: document.getElementById("notation-guide"),
+
+  // Mobile Menu Drawer
+  mobileStatusPill: document.getElementById("mobile-status-pill"),
+  mobileStatusShort: document.getElementById("mobile-status-short"),
+  mobileMenu: document.getElementById("mobile-menu"),
+  btnMenuOpen: document.getElementById("btn-menu-open"),
+  btnEmbedMenu: document.getElementById("btn-embed-menu"),
+  btnMenuClose: document.getElementById("btn-menu-close"),
+  btnOpenNotation: document.getElementById("btn-open-notation"),
+  menuNotationSection: document.getElementById("menu-notation-section"),
+  menuEngineStatus: document.getElementById("menu-engine-status"),
+  menuStatusText: document.getElementById("menu-status-text"),
+  btnMenuTheme: document.getElementById("btn-menu-theme"),
+  btnMenuSound: document.getElementById("btn-menu-sound"),
+  chkMenuInspection: document.getElementById("chk-menu-inspection"),
+  btnMenuShare: document.getElementById("btn-menu-share"),
+  menuBest: document.getElementById("menu-best"),
+  menuAo5: document.getElementById("menu-ao5"),
+  menuAo12: document.getElementById("menu-ao12"),
+  menuHistoryList: document.getElementById("menu-history-list"),
+  btnMenuClearHistory: document.getElementById("btn-menu-clear-history"),
 };
 
 // App state
@@ -135,9 +156,9 @@ if (urlParams.get("embed") === "1") {
 function applyTheme(theme, persist = false) {
   const normalized = theme === "light" ? "light" : "dark";
   document.documentElement.dataset.theme = normalized;
-  if (el.btnTheme) {
-    el.btnTheme.textContent = normalized === "light" ? "☾ Dark" : "☀ Light";
-  }
+  const label = normalized === "light" ? "☾ Dark" : "☀ Light";
+  if (el.btnTheme) el.btnTheme.textContent = label;
+  if (el.btnMenuTheme) el.btnMenuTheme.textContent = label;
   if (persist) {
     try {
       localStorage.setItem(THEME_KEY, normalized);
@@ -181,12 +202,19 @@ function updateEngineStatus({ state, label }) {
       : state === "error"
       ? "status-error"
       : "status-loading";
-  for (const pill of [el.engineStatus, el.embedStatus]) {
+  const pills = [el.engineStatus, el.embedStatus, el.mobileStatusPill, el.menuEngineStatus];
+  for (const pill of pills) {
+    if (!pill) continue;
     pill.classList.remove("status-ready", "status-loading", "status-error");
     pill.classList.add(cls);
   }
   el.engineStatusText.textContent = label;
   el.embedStatusText.textContent = label;
+  if (el.menuStatusText) el.menuStatusText.textContent = label;
+  if (el.mobileStatusShort) {
+    el.mobileStatusShort.textContent =
+      state === "ready" ? "Ready" : state === "error" ? "Error" : "Loading";
+  }
 }
 
 // Initialize core controllers
@@ -404,10 +432,17 @@ function renderPlayState(snap) {
   }
 
   el.playMoves.textContent = String(snap.moveCount);
-  el.playBest.textContent = snap.bestTimeMs ? formatTime(snap.bestTimeMs) : "—";
-  if (el.playAo5) el.playAo5.textContent = formatTime(snap.ao5Ms);
-  if (el.playAo12) el.playAo12.textContent = formatTime(snap.ao12Ms);
+  const bestText = snap.bestTimeMs ? formatTime(snap.bestTimeMs) : "—";
+  const ao5Text = formatTime(snap.ao5Ms);
+  const ao12Text = formatTime(snap.ao12Ms);
+  el.playBest.textContent = bestText;
+  if (el.playAo5) el.playAo5.textContent = ao5Text;
+  if (el.playAo12) el.playAo12.textContent = ao12Text;
+  if (el.menuBest) el.menuBest.textContent = bestText;
+  if (el.menuAo5) el.menuAo5.textContent = ao5Text;
+  if (el.menuAo12) el.menuAo12.textContent = ao12Text;
   if (el.chkInspection) el.chkInspection.checked = snap.inspectionEnabled;
+  if (el.chkMenuInspection) el.chkMenuInspection.checked = snap.inspectionEnabled;
   el.btnPlayUndo.disabled = !snap.canUndo;
   el.btnPlayRedo.disabled = !snap.canRedo;
   el.btnPlayScramble.disabled = snap.phase === "scrambling";
@@ -427,26 +462,35 @@ function renderPlayState(snap) {
   el.playPhaseBadge.textContent = text;
   el.playPhaseBadge.className = `phase-tag ${cls}`;
 
-  // Recent solves list
+  // Recent solves list (desktop sidebar + mobile menu drawer)
   if (el.playHistoryCard && el.playHistoryList) {
-    if (snap.history && snap.history.length > 0) {
+    const hasHistory = snap.history && snap.history.length > 0;
+    const key = hasHistory ? `${snap.history.length}:${snap.history[0].ts}` : "";
+    if (hasHistory) {
       el.playHistoryCard.classList.remove("hidden");
-      const key = `${snap.history.length}:${snap.history[0].ts}`;
       if (el.playHistoryList.dataset.key !== key) {
         el.playHistoryList.dataset.key = key;
-        el.playHistoryList.innerHTML = "";
-        snap.history.slice(0, 12).forEach((entry, i) => {
-          const row = document.createElement("div");
-          row.className = "history-row";
-          const pen = entry.penalty ? `<span class="penalty">${entry.penalty}</span>` : "";
-          row.innerHTML = `<span class="muted-xs">#${snap.history.length - i}</span><strong class="mono">${formatTime(entry.timeMs)}${pen}</strong><span class="muted-xs">${entry.moves} moves</span>`;
-          el.playHistoryList.appendChild(row);
-        });
+        const renderInto = (container) => {
+          if (!container) return;
+          container.innerHTML = "";
+          snap.history.slice(0, 12).forEach((entry, i) => {
+            const row = document.createElement("div");
+            row.className = "history-row";
+            const pen = entry.penalty ? `<span class="penalty">${entry.penalty}</span>` : "";
+            row.innerHTML = `<span class="muted-xs">#${snap.history.length - i}</span><strong class="mono">${formatTime(entry.timeMs)}${pen}</strong><span class="muted-xs">${entry.moves} moves</span>`;
+            container.appendChild(row);
+          });
+        };
+        renderInto(el.playHistoryList);
+        renderInto(el.menuHistoryList);
       }
     } else {
       el.playHistoryCard.classList.add("hidden");
       el.playHistoryList.innerHTML = "";
       el.playHistoryList.dataset.key = "";
+      if (el.menuHistoryList) {
+        el.menuHistoryList.innerHTML = `<div class="muted-xs">No timed solves yet — hit Scramble to start!</div>`;
+      }
     }
   }
 
@@ -713,26 +757,32 @@ function bindUIEvents() {
     btn.addEventListener("click", () => switchMode(btn.dataset.mode));
   });
 
-  // Camera, Sound, Theme & Share
+  // Camera, Sound, Theme, Menu Drawer & Share
   el.btnCamReset.addEventListener("click", () => cube3d.focusCamera("default"));
-  if (el.btnSound) {
-    const updateSoundLabel = () => {
-      el.btnSound.textContent = sound.enabled ? "🔊 Sound" : "🔇 Muted";
-    };
-    updateSoundLabel();
-    el.btnSound.addEventListener("click", () => {
-      sound.toggle();
-      updateSoundLabel();
-      if (sound.enabled) sound.playTurn(false);
-    });
-  }
-  if (el.btnTheme) {
-    el.btnTheme.addEventListener("click", () => {
-      const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-      applyTheme(next, true);
-    });
-  }
-  el.btnShare.addEventListener("click", async () => {
+
+  const updateSoundLabels = () => {
+    const label = sound.enabled ? "🔊 Sound" : "🔇 Muted";
+    if (el.btnSound) el.btnSound.textContent = label;
+    if (el.btnMenuSound) el.btnMenuSound.textContent = label;
+  };
+  updateSoundLabels();
+
+  const toggleSound = () => {
+    sound.toggle();
+    updateSoundLabels();
+    if (sound.enabled) sound.playTurn(false);
+  };
+  if (el.btnSound) el.btnSound.addEventListener("click", toggleSound);
+  if (el.btnMenuSound) el.btnMenuSound.addEventListener("click", toggleSound);
+
+  const toggleTheme = () => {
+    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    applyTheme(next, true);
+  };
+  if (el.btnTheme) el.btnTheme.addEventListener("click", toggleTheme);
+  if (el.btnMenuTheme) el.btnMenuTheme.addEventListener("click", toggleTheme);
+
+  const shareCurrentCube = async () => {
     const state = cube3d.getState();
     const url = new URL(window.location.href);
     url.hash = `cube=${encodeURIComponent(state)}&mode=${activeMode}&solver=${selectedSolver}`;
@@ -743,7 +793,49 @@ function bindUIEvents() {
       window.location.hash = url.hash;
       showToast("Updated URL hash with current cube!");
     }
-  });
+  };
+  el.btnShare.addEventListener("click", shareCurrentCube);
+  if (el.btnMenuShare) {
+    el.btnMenuShare.addEventListener("click", async () => {
+      await shareCurrentCube();
+      closeMobileMenu();
+    });
+  }
+
+  const openMobileMenu = (scrollToNotation = false) => {
+    if (!el.mobileMenu) return;
+    el.mobileMenu.classList.remove("hidden");
+    if (el.btnMenuOpen) el.btnMenuOpen.setAttribute("aria-expanded", "true");
+    if (scrollToNotation && el.menuNotationSection) {
+      el.menuNotationSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+  const closeMobileMenu = () => {
+    if (!el.mobileMenu) return;
+    el.mobileMenu.classList.add("hidden");
+    if (el.btnMenuOpen) el.btnMenuOpen.setAttribute("aria-expanded", "false");
+  };
+
+  if (el.btnMenuOpen) el.btnMenuOpen.addEventListener("click", () => openMobileMenu(false));
+  if (el.btnEmbedMenu) el.btnEmbedMenu.addEventListener("click", () => openMobileMenu(false));
+  if (el.btnOpenNotation) el.btnOpenNotation.addEventListener("click", () => openMobileMenu(true));
+  if (el.btnMenuClose) el.btnMenuClose.addEventListener("click", closeMobileMenu);
+  if (el.mobileMenu) {
+    el.mobileMenu.addEventListener("click", (e) => {
+      if (e.target === el.mobileMenu) closeMobileMenu();
+    });
+  }
+  if (el.chkMenuInspection) {
+    el.chkMenuInspection.addEventListener("change", (e) => {
+      playMode.setInspectionEnabled(e.target.checked);
+    });
+  }
+  if (el.btnMenuClearHistory) {
+    el.btnMenuClearHistory.addEventListener("click", () => {
+      playMode.clearHistory();
+      showToast("Solve history cleared.");
+    });
+  }
 
   // Play Mode controls
   el.btnPlayScramble.addEventListener("click", () => playMode.scramble(20));
@@ -926,6 +1018,10 @@ function bindUIEvents() {
 
   // Global keyboard shortcuts
   window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && el.mobileMenu && !el.mobileMenu.classList.contains("hidden")) {
+      closeMobileMenu();
+      return;
+    }
     if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) {
       return;
     }
