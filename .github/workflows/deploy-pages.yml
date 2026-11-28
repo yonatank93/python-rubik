@@ -1,4 +1,4 @@
-name: Deploy 3D Rubik's Cube to GitHub Pages
+name: Test & Deploy 3D Rubik's Cube to GitHub Pages
 
 on:
   push:
@@ -7,6 +7,10 @@ on:
       - master
       - other_input_format
       - web-3d-ui
+  pull_request:
+    branches:
+      - main
+      - master
   workflow_dispatch:
 
 permissions:
@@ -19,10 +23,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  test:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -41,14 +42,20 @@ jobs:
         run: |
           python scripts/build_pages.py --output dist_pages
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
       - name: Upload Pages artifact
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main'))
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist_pages
 
+  deploy:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main'))
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

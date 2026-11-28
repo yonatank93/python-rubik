@@ -1,23 +1,9 @@
 Python Rubik Solver
 ===================
 
-.. image:: https://badge.fury.io/py/rubik_solver.svg
-   :target: https://badge.fury.io/py/rubik_solver
+3D Virtual Rubik's Cube, web solver, Python library, and CLI tool (a fork of `Wiston999/python-rubik <https://github.com/Wiston999/python-rubik>`_).
 
-.. image:: https://landscape.io/github/Wiston999/python-rubik/master/landscape.svg?style=flat
-   :target: https://landscape.io/github/Wiston999/python-rubik/master
-   :alt: Code Health
-
-.. image:: https://coveralls.io/repos/github/Wiston999/python-rubik/badge.svg?branch=master
-   :target: https://coveralls.io/github/Wiston999/python-rubik?branch=master
-
-.. image:: https://travis-ci.org/Wiston999/python-rubik.svg?branch=master
-   :target: https://travis-ci.org/Wiston999/python-rubik
-
-.. image:: https://readthedocs.org/projects/rubik-solver/badge/?version=latest
-   :target: https://rubik-solver.readthedocs.io/en/latest/
-
-Rubik Cube solving library and command line utility (A fork from https://github.com/Wiston999/python-rubik)
+- **Live 3D Web App (GitHub Pages)**: https://yonatank93.github.io/python-rubik/
 
 How to install
 --------------
@@ -26,7 +12,6 @@ How to install
 
    $ git clone https://github.com/yonatank93/python-rubik.git
    $ cd python-rubik
-   $ git checkout other_input_format
    $ pip install .
 
 How to use
@@ -48,7 +33,7 @@ Features:
 -  **Play Mode (Virtual Cube)**: Drag directly on 3D stickers to twist faces, use keyboard controls (``U/D/L/R/F/B`` + ``Shift`` for prime ``'``), Undo/Redo, Web Audio turn/chime sound effects, optional **WCA 15s inspection**, solve history with **Best / Ao5 / Ao12**, and a **Hint** / **Solve From Here** bridge.
 -  **Paint Cube Mode**: Click-to-paint on the 3D cube or synced 2D net, **Webcam / Phone Camera Sticker Scanner** with CIELAB color calibration, Guided Face Entry camera presets, **Auto-Infer Bottom Face**, live solvability diagnostics, and 54-char string import/export.
 -  **Solve & Replay Mode**: Compare ``Kociemba``, ``CFOP``, and ``Beginner`` side by side, watch animated moves with 3D directional arrows, stage chapters (``Cross → F2L → OLL → PLL``), timeline scrubbing, speed control, and hands-free mode.
--  **Light & Dark Themes**: Toggle in the header or pass ``?theme=light`` / ``?theme=dark`` to match your personal site when embedding.
+-  **Light & Dark Themes & Mobile Menu**: Toggle themes, sound, WCA inspection, share links, solve history, and the **Notation Guide** from the slide-over ``☰ Menu`` drawer (or pass ``?theme=light`` / ``?theme=dark`` when embedding).
 
 Hosting on GitHub Pages
 -----------------------
@@ -59,13 +44,14 @@ This app also runs **100% statically on GitHub Pages** (no backend server requir
 
    $ python scripts/build_pages.py --output dist_pages
 
-Push with the included ``.github/workflows/deploy-pages.yml`` workflow (enable **Settings → Pages → Source: GitHub Actions**), then link to ``https://<username>.github.io/python-rubik/`` or embed it directly inside your personal website using the compact ``?embed=1`` (and optional ``&theme=light``) mode:
+Push to ``master`` with the included ``.github/workflows/deploy-pages.yml`` workflow (enable **Settings → Pages → Source: GitHub Actions**), then link to ``https://<username>.github.io/python-rubik/`` or embed it directly inside your personal website using the compact ``?embed=1`` (and optional ``&theme=light``) mode:
 
 .. code:: html
 
    <iframe
      src="https://<username>.github.io/python-rubik/?embed=1&theme=light"
-     style="width: 100%; height: 640px; border: 0; border-radius: 12px;"
+     allow="camera; clipboard-write"
+     style="width: 100%; height: 720px; border: 0; border-radius: 12px;"
      title="3D Rubik's Cube">
    </iframe>
 
