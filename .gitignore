@@ -1,3 +1,6 @@
+# Static GitHub Pages build output
+dist_pages/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]

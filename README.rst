@@ -32,6 +32,42 @@ How to install
 How to use
 ----------
 
+As a 3D Web App (Play, Paint & Solve)
+-------------------------------------
+
+Launch the interactive 3D Rubik's Cube web interface locally (no extra Python dependencies required):
+
+.. code:: bash
+
+   $ rubik_solver --ui
+   # or:
+   $ python -m rubik_solver --ui --port 8000
+
+Features:
+
+-  **Play Mode (Virtual Cube)**: Drag directly on 3D stickers to twist faces, use keyboard controls (``U/D/L/R/F/B`` + ``Shift`` for prime ``'``), Undo/Redo, auto-start solve timer with personal bests, and a **Hint** / **Solve From Here** bridge.
+-  **Paint Cube Mode**: Click-to-paint on the 3D cube or synced 2D net, Guided Face Entry camera presets, **Auto-Infer Bottom Face**, live solvability diagnostics, and 54-char string import/export.
+-  **Solve & Replay Mode**: Compare ``Kociemba``, ``CFOP``, and ``Beginner`` side by side, watch animated moves with 3D directional arrows, stage chapters (``Cross → F2L → OLL → PLL``), timeline scrubbing, speed control, and hands-free mode.
+
+Hosting on GitHub Pages
+-----------------------
+
+This app also runs **100% statically on GitHub Pages** (no backend server required) by executing ``rubik_solver`` client-side inside a Pyodide Web Worker:
+
+.. code:: bash
+
+   $ python scripts/build_pages.py --output dist_pages
+
+Push with the included ``.github/workflows/deploy-pages.yml`` workflow (enable **Settings → Pages → Source: GitHub Actions**), then link to ``https://<username>.github.io/python-rubik/`` or embed it directly inside your personal website using the compact ``?embed=1`` mode:
+
+.. code:: html
+
+   <iframe
+     src="https://<username>.github.io/python-rubik/?embed=1"
+     style="width: 100%; height: 640px; border: 0; border-radius: 12px;"
+     title="3D Rubik's Cube">
+   </iframe>
+
 As a command (this branch includes an improved command-line interface that is *not* shown in the following demonstration)
 
 .. image:: docs/_static/cmd_tty.gif
