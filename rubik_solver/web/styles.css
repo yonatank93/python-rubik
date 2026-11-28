@@ -81,11 +81,11 @@ body {
 }
 
 .embed-only {
-  display: none;
+  display: none !important;
 }
 
 .mobile-only {
-  display: none;
+  display: none !important;
 }
 
 .app-shell {
@@ -98,11 +98,11 @@ body {
 
 /* Compact ?embed=1 mode for iframe integration */
 body.embed-mode .topbar {
-  display: none;
+  display: none !important;
 }
 
 body.embed-mode .embed-only {
-  display: inline-flex;
+  display: inline-flex !important;
 }
 
 /* Top Bar */
@@ -1404,7 +1404,7 @@ body.embed-mode .embed-only {
   }
 
   .mobile-only {
-    display: inline-flex;
+    display: inline-flex !important;
   }
 
   .app-shell {
