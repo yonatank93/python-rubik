@@ -106,9 +106,6 @@ const el = {
 
   // Shared
   btnCamReset: document.getElementById("btn-cam-reset"),
-  btnShare: document.getElementById("btn-share"),
-  btnTheme: document.getElementById("btn-theme"),
-  btnSound: document.getElementById("btn-sound"),
   movePadCaption: document.getElementById("move-pad-caption"),
   notationGuide: document.getElementById("notation-guide"),
 
@@ -157,7 +154,6 @@ function applyTheme(theme, persist = false) {
   const normalized = theme === "light" ? "light" : "dark";
   document.documentElement.dataset.theme = normalized;
   const label = normalized === "light" ? "☾ Dark" : "☀ Light";
-  if (el.btnTheme) el.btnTheme.textContent = label;
   if (el.btnMenuTheme) el.btnMenuTheme.textContent = label;
   if (persist) {
     try {
@@ -762,7 +758,6 @@ function bindUIEvents() {
 
   const updateSoundLabels = () => {
     const label = sound.enabled ? "🔊 Sound" : "🔇 Muted";
-    if (el.btnSound) el.btnSound.textContent = label;
     if (el.btnMenuSound) el.btnMenuSound.textContent = label;
   };
   updateSoundLabels();
@@ -772,14 +767,12 @@ function bindUIEvents() {
     updateSoundLabels();
     if (sound.enabled) sound.playTurn(false);
   };
-  if (el.btnSound) el.btnSound.addEventListener("click", toggleSound);
   if (el.btnMenuSound) el.btnMenuSound.addEventListener("click", toggleSound);
 
   const toggleTheme = () => {
     const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
     applyTheme(next, true);
   };
-  if (el.btnTheme) el.btnTheme.addEventListener("click", toggleTheme);
   if (el.btnMenuTheme) el.btnMenuTheme.addEventListener("click", toggleTheme);
 
   const shareCurrentCube = async () => {
@@ -794,7 +787,6 @@ function bindUIEvents() {
       showToast("Updated URL hash with current cube!");
     }
   };
-  el.btnShare.addEventListener("click", shareCurrentCube);
   if (el.btnMenuShare) {
     el.btnMenuShare.addEventListener("click", async () => {
       await shareCurrentCube();

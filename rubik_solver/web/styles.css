@@ -236,6 +236,13 @@ body.embed-mode .embed-only {
   pointer-events: auto;
 }
 
+.stage-overlay-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
 .mode-hint {
   padding: 6px 12px;
   border-radius: 999px;
