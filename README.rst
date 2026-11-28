@@ -45,25 +45,26 @@ Launch the interactive 3D Rubik's Cube web interface locally (no extra Python de
 
 Features:
 
--  **Play Mode (Virtual Cube)**: Drag directly on 3D stickers to twist faces, use keyboard controls (``U/D/L/R/F/B`` + ``Shift`` for prime ``'``), Undo/Redo, auto-start solve timer with personal bests, and a **Hint** / **Solve From Here** bridge.
--  **Paint Cube Mode**: Click-to-paint on the 3D cube or synced 2D net, Guided Face Entry camera presets, **Auto-Infer Bottom Face**, live solvability diagnostics, and 54-char string import/export.
+-  **Play Mode (Virtual Cube)**: Drag directly on 3D stickers to twist faces, use keyboard controls (``U/D/L/R/F/B`` + ``Shift`` for prime ``'``), Undo/Redo, Web Audio turn/chime sound effects, optional **WCA 15s inspection**, solve history with **Best / Ao5 / Ao12**, and a **Hint** / **Solve From Here** bridge.
+-  **Paint Cube Mode**: Click-to-paint on the 3D cube or synced 2D net, **Webcam / Phone Camera Sticker Scanner** with CIELAB color calibration, Guided Face Entry camera presets, **Auto-Infer Bottom Face**, live solvability diagnostics, and 54-char string import/export.
 -  **Solve & Replay Mode**: Compare ``Kociemba``, ``CFOP``, and ``Beginner`` side by side, watch animated moves with 3D directional arrows, stage chapters (``Cross → F2L → OLL → PLL``), timeline scrubbing, speed control, and hands-free mode.
+-  **Light & Dark Themes**: Toggle in the header or pass ``?theme=light`` / ``?theme=dark`` to match your personal site when embedding.
 
 Hosting on GitHub Pages
 -----------------------
 
-This app also runs **100% statically on GitHub Pages** (no backend server required) by executing ``rubik_solver`` client-side inside a Pyodide Web Worker:
+This app also runs **100% statically on GitHub Pages** (no backend server required) by executing ``rubik_solver`` client-side inside a Pyodide Web Worker with compact binary Kociemba tables (~2.7 MB, prefetched in the background):
 
 .. code:: bash
 
    $ python scripts/build_pages.py --output dist_pages
 
-Push with the included ``.github/workflows/deploy-pages.yml`` workflow (enable **Settings → Pages → Source: GitHub Actions**), then link to ``https://<username>.github.io/python-rubik/`` or embed it directly inside your personal website using the compact ``?embed=1`` mode:
+Push with the included ``.github/workflows/deploy-pages.yml`` workflow (enable **Settings → Pages → Source: GitHub Actions**), then link to ``https://<username>.github.io/python-rubik/`` or embed it directly inside your personal website using the compact ``?embed=1`` (and optional ``&theme=light``) mode:
 
 .. code:: html
 
    <iframe
-     src="https://<username>.github.io/python-rubik/?embed=1"
+     src="https://<username>.github.io/python-rubik/?embed=1&theme=light"
      style="width: 100%; height: 640px; border: 0; border-radius: 12px;"
      title="3D Rubik's Cube">
    </iframe>
