@@ -98,6 +98,7 @@ const el = {
   // Shared
   btnCamReset: document.getElementById("btn-cam-reset"),
   btnShare: document.getElementById("btn-share"),
+  btnTheme: document.getElementById("btn-theme"),
 };
 
 // App state
@@ -109,11 +110,47 @@ let validateTimer = null;
 let toastTimer = null;
 let cachedSolutions = {};
 
-// Handle ?embed=1 compact iframe mode
+// Handle ?embed=1 compact iframe mode & ?theme=light|dark
+const THEME_KEY = "rubik_solver_theme";
 const urlParams = new URLSearchParams(window.location.search);
 if (urlParams.get("embed") === "1") {
   document.body.classList.add("embed-mode");
 }
+
+function applyTheme(theme, persist = false) {
+  const normalized = theme === "light" ? "light" : "dark";
+  document.documentElement.dataset.theme = normalized;
+  if (el.btnTheme) {
+    el.btnTheme.textContent = normalized === "light" ? "☾ Dark" : "☀ Light";
+  }
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_KEY, normalized);
+    } catch {
+      // ignore storage errors in sandboxed iframes
+    }
+  }
+}
+
+(function initTheme() {
+  const paramTheme = urlParams.get("theme");
+  if (paramTheme === "light" || paramTheme === "dark") {
+    applyTheme(paramTheme, false);
+    return;
+  }
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === "light" || saved === "dark") {
+      applyTheme(saved, false);
+      return;
+    }
+  } catch {
+    // ignore
+  }
+  const prefersLight =
+    window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+  applyTheme(prefersLight ? "light" : "dark", false);
+})();
 
 function showToast(message) {
   el.toast.textContent = message;
@@ -546,8 +583,14 @@ function bindUIEvents() {
     btn.addEventListener("click", () => switchMode(btn.dataset.mode));
   });
 
-  // Camera & Share
+  // Camera, Theme & Share
   el.btnCamReset.addEventListener("click", () => cube3d.focusCamera("default"));
+  if (el.btnTheme) {
+    el.btnTheme.addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+      applyTheme(next, true);
+    });
+  }
   el.btnShare.addEventListener("click", async () => {
     const state = cube3d.getState();
     const url = new URL(window.location.href);
