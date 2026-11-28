@@ -593,6 +593,42 @@ body.embed-mode .embed-only {
   font-size: 24px;
 }
 
+.stat-value-sm {
+  font-size: 16px;
+}
+
+.timer-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 130px;
+  overflow-y: auto;
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--surface-deep);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.history-row .penalty {
+  color: var(--warn);
+  font-weight: 700;
+  margin-left: 4px;
+}
+
 .phase-tag {
   font-size: 11px;
   font-weight: 600;

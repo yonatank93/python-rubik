@@ -51,9 +51,10 @@ export function describeMove(moveStr) {
 }
 
 export class SolutionPlayer {
-  constructor(cube3d, onUpdate = () => {}) {
+  constructor(cube3d, onUpdate = () => {}, sound = null) {
     this.cube3d = cube3d;
     this.onUpdate = onUpdate;
+    this.sound = sound;
 
     this.initialCubeStr = null;
     this.solverName = "Kociemba";
@@ -129,6 +130,7 @@ export class SolutionPlayer {
     this._busy = true;
     const move = this.moves[this.currentIndex];
     this.currentIndex += 1;
+    if (this.sound) this.sound.playTurn(move.includes("2"));
     this._emit();
 
     await this.cube3d.enqueueMove(move, {
@@ -138,6 +140,9 @@ export class SolutionPlayer {
 
     this._busy = false;
     this._showUpcomingArrow();
+    if (this.currentIndex >= this.moves.length && this.sound) {
+      this.sound.playSolved();
+    }
     this._emit();
     return true;
   }

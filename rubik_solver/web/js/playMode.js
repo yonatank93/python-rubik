@@ -3,8 +3,9 @@
  *
  * Manages:
  * - Instant client-side WCA scramble generation (0ms, no Python wait needed)
+ * - Optional WCA 15-second inspection countdown (with 8s/12s audio cues & +2s overtime)
  * - Auto-start high-resolution timer on first move after scramble
- * - Move counter (HTM), TPS, and localStorage personal best persistence
+ * - Move counter (HTM), TPS, Solve History (last 50 solves), Best, Ao5, and Ao12
  * - Undo / Redo history stack
  * - Keyboard bindings (U/D/L/R/F/B/M/E/S/X/Y/Z + Shift for prime)
  * - Hint button (asks SolverClient for next optimal move & displays 3D arrow)
@@ -13,6 +14,10 @@
 import { SOLVED_CUBE, invertMove } from "./cube3d.js";
 
 const BEST_TIME_KEY = "rubik_solver_best_time_ms";
+const HISTORY_KEY = "rubik_solver_solve_history";
+const INSPECTION_KEY = "rubik_solver_wca_inspection";
+const MAX_HISTORY = 50;
+
 const SCRAMBLE_FACES = ["U", "D", "L", "R", "F", "B"];
 const AXIS_GROUP = { U: 0, D: 0, L: 1, R: 1, F: 2, B: 2 };
 const MODIFIERS = ["", "'", "2"];
@@ -39,23 +44,45 @@ export function generateLocalScramble(length = 20) {
 }
 
 export function formatTime(ms) {
+  if (ms === null || ms === undefined || !Number.isFinite(ms)) return "—";
   const totalSeconds = ms / 1000;
   const mins = Math.floor(totalSeconds / 60);
   const secs = (totalSeconds % 60).toFixed(2).padStart(5, "0");
   return mins > 0 ? `${mins}:${secs}` : `${secs}s`;
 }
 
+/**
+ * Compute WCA trimmed average of the most recent `n` solves (drops 1 best & 1 worst).
+ */
+export function computeTrimmedAverage(history, n) {
+  if (!history || history.length < n) return null;
+  const recent = history.slice(0, n).map((entry) => entry.timeMs);
+  recent.sort((a, b) => a - b);
+  const trimmed = recent.slice(1, recent.length - 1);
+  const sum = trimmed.reduce((acc, v) => acc + v, 0);
+  return sum / trimmed.length;
+}
+
 export class PlayModeController {
-  constructor(cube3d, solverClient, onUpdate = () => {}) {
+  constructor(cube3d, solverClient, onUpdate = () => {}, sound = null) {
     this.cube3d = cube3d;
     this.solverClient = solverClient;
     this.onUpdate = onUpdate;
+    this.sound = sound;
 
     this.active = true;
-    this.phase = "idle"; // "idle" | "scrambling" | "ready" | "timing" | "solved"
+    this.phase = "idle"; // "idle" | "scrambling" | "inspecting" | "ready" | "timing" | "solved"
     this.moveCount = 0;
     this.startTime = 0;
     this.elapsedMs = 0;
+    this.inspectionEnabled = this._loadInspectionPref();
+    this.inspectionStart = 0;
+    this.inspectionRemainingMs = 15000;
+    this.penaltyMs = 0;
+    this._beeped8s = false;
+    this._beeped12s = false;
+
+    this.history = this._loadHistory();
     this.bestTimeMs = this._loadBestTime();
     this.isNewRecord = false;
     this.undoStack = [];
@@ -64,14 +91,55 @@ export class PlayModeController {
     this._timerRaf = null;
   }
 
+  _loadInspectionPref() {
+    try {
+      return localStorage.getItem(INSPECTION_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  setInspectionEnabled(enabled) {
+    this.inspectionEnabled = Boolean(enabled);
+    try {
+      localStorage.setItem(INSPECTION_KEY, this.inspectionEnabled ? "1" : "0");
+    } catch {
+      // ignore
+    }
+    this._emit();
+  }
+
+  _loadHistory() {
+    try {
+      const raw = localStorage.getItem(HISTORY_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.slice(0, MAX_HISTORY) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  _saveHistory() {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(this.history.slice(0, MAX_HISTORY)));
+    } catch {
+      // ignore
+    }
+  }
+
   _loadBestTime() {
+    let best = null;
     try {
       const raw = localStorage.getItem(BEST_TIME_KEY);
       const val = raw ? Number(raw) : null;
-      return val && Number.isFinite(val) && val > 0 ? val : null;
+      if (val && Number.isFinite(val) && val > 0) best = val;
     } catch {
-      return null;
+      // ignore
     }
+    for (const h of this.history) {
+      if (best === null || h.timeMs < best) best = h.timeMs;
+    }
+    return best;
   }
 
   _saveBestTime(ms) {
@@ -79,8 +147,20 @@ export class PlayModeController {
     try {
       localStorage.setItem(BEST_TIME_KEY, String(Math.round(ms)));
     } catch {
-      // ignore storage restrictions (e.g., sandboxed iframe)
+      // ignore
     }
+  }
+
+  clearHistory() {
+    this.history = [];
+    this.bestTimeMs = null;
+    try {
+      localStorage.removeItem(HISTORY_KEY);
+      localStorage.removeItem(BEST_TIME_KEY);
+    } catch {
+      // ignore
+    }
+    this._emit();
   }
 
   setActive(isActive) {
@@ -102,6 +182,7 @@ export class PlayModeController {
     this.redoStack = [];
     this.moveCount = 0;
     this.elapsedMs = 0;
+    this.penaltyMs = 0;
     this.phase = "scrambling";
     this._emit();
 
@@ -110,7 +191,16 @@ export class PlayModeController {
       await this.cube3d.enqueueMove(m, { duration: 65, showArrow: false });
     }
 
-    this.phase = "ready";
+    if (this.inspectionEnabled) {
+      this.phase = "inspecting";
+      this.inspectionStart = performance.now();
+      this.inspectionRemainingMs = 15000;
+      this._beeped8s = false;
+      this._beeped12s = false;
+      this._startTimerLoop();
+    } else {
+      this.phase = "ready";
+    }
     this._emit();
     return moves;
   }
@@ -123,6 +213,8 @@ export class PlayModeController {
     this.redoStack = [];
     this.moveCount = 0;
     this.elapsedMs = 0;
+    this.penaltyMs = 0;
+    this.inspectionRemainingMs = 15000;
     this.lastHint = null;
     this.isNewRecord = false;
     this.phase = "idle";
@@ -137,7 +229,11 @@ export class PlayModeController {
     const base = moveStr[0].toUpperCase();
     const isWholeCubeRot = ROTATION_ONLY.has(base);
 
-    if (this.phase === "ready" && !isWholeCubeRot) {
+    if ((this.phase === "ready" || this.phase === "inspecting") && !isWholeCubeRot) {
+      if (this.phase === "inspecting") {
+        const inspectElapsed = performance.now() - this.inspectionStart;
+        this.penaltyMs = inspectElapsed > 15000 ? 2000 : 0;
+      }
       this.phase = "timing";
       this.startTime = performance.now();
       this._startTimerLoop();
@@ -152,16 +248,35 @@ export class PlayModeController {
       this.moveCount += 1;
     }
 
+    if (this.sound) {
+      this.sound.playTurn(moveStr.includes("2"));
+    }
+
     this._emit();
     await this.cube3d.enqueueMove(moveStr, { duration: 150, showArrow: false });
 
     if (this.phase === "timing" && this.cube3d.isSolved()) {
-      this.elapsedMs = performance.now() - this.startTime;
+      this.elapsedMs = performance.now() - this.startTime + this.penaltyMs;
       this._stopTimerLoop();
       this.phase = "solved";
+
+      this.history.unshift({
+        timeMs: Math.round(this.elapsedMs),
+        moves: this.moveCount,
+        penalty: this.penaltyMs > 0 ? "+2" : null,
+        ts: Date.now(),
+      });
+      if (this.history.length > MAX_HISTORY) {
+        this.history.length = MAX_HISTORY;
+      }
+      this._saveHistory();
+
       if (this.bestTimeMs === null || this.elapsedMs < this.bestTimeMs) {
         this._saveBestTime(this.elapsedMs);
         this.isNewRecord = true;
+      }
+      if (this.sound) {
+        this.sound.playSolved();
       }
       this._emit();
     }
@@ -198,7 +313,6 @@ export class PlayModeController {
     }
 
     const state = this.cube3d.getState();
-    // Use Kociemba if already ready (or native mode), otherwise fast CFOP so hint stays snappy
     const solver =
       this.solverClient.mode === "native" || this.solverClient.kociembaReady
         ? preferredSolver
@@ -228,7 +342,6 @@ export class PlayModeController {
       return false;
     }
 
-    // Undo / Redo
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
       e.preventDefault();
       if (e.shiftKey) {
@@ -259,10 +372,24 @@ export class PlayModeController {
   _startTimerLoop() {
     this._stopTimerLoop();
     const step = () => {
-      if (this.phase !== "timing") return;
-      this.elapsedMs = performance.now() - this.startTime;
-      this._emit();
-      this._timerRaf = requestAnimationFrame(step);
+      if (this.phase === "timing") {
+        this.elapsedMs = performance.now() - this.startTime + this.penaltyMs;
+        this._emit();
+        this._timerRaf = requestAnimationFrame(step);
+      } else if (this.phase === "inspecting") {
+        const elapsed = performance.now() - this.inspectionStart;
+        this.inspectionRemainingMs = 15000 - elapsed;
+        if (elapsed >= 8000 && !this._beeped8s) {
+          this._beeped8s = true;
+          if (this.sound) this.sound.playTick(false);
+        }
+        if (elapsed >= 12000 && !this._beeped12s) {
+          this._beeped12s = true;
+          if (this.sound) this.sound.playTick(true);
+        }
+        this._emit();
+        this._timerRaf = requestAnimationFrame(step);
+      }
     };
     this._timerRaf = requestAnimationFrame(step);
   }
@@ -281,7 +408,13 @@ export class PlayModeController {
       phase: this.phase,
       moveCount: this.moveCount,
       elapsedMs: this.elapsedMs,
+      penaltyMs: this.penaltyMs,
+      inspectionEnabled: this.inspectionEnabled,
+      inspectionRemainingMs: this.inspectionRemainingMs,
       bestTimeMs: this.bestTimeMs,
+      ao5Ms: computeTrimmedAverage(this.history, 5),
+      ao12Ms: computeTrimmedAverage(this.history, 12),
+      history: this.history,
       isNewRecord: this.isNewRecord,
       tps,
       canUndo: this.undoStack.length > 0 && this.phase !== "scrambling",

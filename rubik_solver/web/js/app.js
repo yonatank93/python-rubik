@@ -13,6 +13,7 @@ import { RubiksCube3D, SOLVED_CUBE } from "./cube3d.js";
 import { SolverClient } from "./solverClient.js";
 import { PlayModeController, formatTime } from "./playMode.js";
 import { SolutionPlayer, describeMove } from "./player.js";
+import { SoundEffects } from "./sound.js";
 
 const VALID_COLORS = ["y", "b", "r", "g", "o", "w"];
 const NET_FACES = [
@@ -52,7 +53,13 @@ const el = {
   playTimer: document.getElementById("play-timer"),
   playMoves: document.getElementById("play-moves"),
   playBest: document.getElementById("play-best"),
+  playAo5: document.getElementById("play-ao5"),
+  playAo12: document.getElementById("play-ao12"),
   playPhaseBadge: document.getElementById("play-phase-badge"),
+  chkInspection: document.getElementById("chk-inspection"),
+  playHistoryCard: document.getElementById("play-history-card"),
+  playHistoryList: document.getElementById("play-history-list"),
+  btnClearHistory: document.getElementById("btn-clear-history"),
   btnPlayScramble: document.getElementById("btn-play-scramble"),
   btnPlayReset: document.getElementById("btn-play-reset"),
   btnPlayUndo: document.getElementById("btn-play-undo"),
@@ -99,6 +106,7 @@ const el = {
   btnCamReset: document.getElementById("btn-cam-reset"),
   btnShare: document.getElementById("btn-share"),
   btnTheme: document.getElementById("btn-theme"),
+  btnSound: document.getElementById("btn-sound"),
 };
 
 // App state
@@ -176,6 +184,7 @@ function updateEngineStatus({ state, label }) {
 
 // Initialize core controllers
 const netCells = new Array(54);
+const sound = new SoundEffects();
 const solverClient = new SolverClient(updateEngineStatus);
 
 const cube3d = new RubiksCube3D(el.stage, {
@@ -194,8 +203,8 @@ const cube3d = new RubiksCube3D(el.stage, {
   },
 });
 
-const playMode = new PlayModeController(cube3d, solverClient, renderPlayState);
-const player = new SolutionPlayer(cube3d, renderReplayState);
+const playMode = new PlayModeController(cube3d, solverClient, renderPlayState, sound);
+const player = new SolutionPlayer(cube3d, renderReplayState, sound);
 
 // Build synced 2D unfolded net
 function build2DNet() {
@@ -340,9 +349,21 @@ function hideBanner() {
 
 // Render Play Mode HUD
 function renderPlayState(snap) {
-  el.playTimer.textContent = formatTime(snap.elapsedMs);
+  if (snap.phase === "inspecting") {
+    if (snap.inspectionRemainingMs >= 0) {
+      el.playTimer.textContent = `${Math.ceil(snap.inspectionRemainingMs / 1000)}s`;
+    } else {
+      el.playTimer.textContent = "+2s";
+    }
+  } else {
+    el.playTimer.textContent = formatTime(snap.elapsedMs);
+  }
+
   el.playMoves.textContent = String(snap.moveCount);
   el.playBest.textContent = snap.bestTimeMs ? formatTime(snap.bestTimeMs) : "—";
+  if (el.playAo5) el.playAo5.textContent = formatTime(snap.ao5Ms);
+  if (el.playAo12) el.playAo12.textContent = formatTime(snap.ao12Ms);
+  if (el.chkInspection) el.chkInspection.checked = snap.inspectionEnabled;
   el.btnPlayUndo.disabled = !snap.canUndo;
   el.btnPlayRedo.disabled = !snap.canRedo;
   el.btnPlayScramble.disabled = snap.phase === "scrambling";
@@ -350,6 +371,10 @@ function renderPlayState(snap) {
   const phaseLabels = {
     idle: ["Free Play", ""],
     scrambling: ["Scrambling…", "phase-ready"],
+    inspecting: [
+      snap.inspectionRemainingMs >= 0 ? "Inspecting" : "Overtime (+2s)",
+      "phase-ready",
+    ],
     ready: ["Ready — Twist!", "phase-ready"],
     timing: ["Solving", "phase-timing"],
     solved: ["Solved!", "phase-solved"],
@@ -358,13 +383,37 @@ function renderPlayState(snap) {
   el.playPhaseBadge.textContent = text;
   el.playPhaseBadge.className = `phase-tag ${cls}`;
 
+  // Recent solves list
+  if (el.playHistoryCard && el.playHistoryList) {
+    if (snap.history && snap.history.length > 0) {
+      el.playHistoryCard.classList.remove("hidden");
+      const key = `${snap.history.length}:${snap.history[0].ts}`;
+      if (el.playHistoryList.dataset.key !== key) {
+        el.playHistoryList.dataset.key = key;
+        el.playHistoryList.innerHTML = "";
+        snap.history.slice(0, 12).forEach((entry, i) => {
+          const row = document.createElement("div");
+          row.className = "history-row";
+          const pen = entry.penalty ? `<span class="penalty">${entry.penalty}</span>` : "";
+          row.innerHTML = `<span class="muted-xs">#${snap.history.length - i}</span><strong class="mono">${formatTime(entry.timeMs)}${pen}</strong><span class="muted-xs">${entry.moves} moves</span>`;
+          el.playHistoryList.appendChild(row);
+        });
+      }
+    } else {
+      el.playHistoryCard.classList.add("hidden");
+      el.playHistoryList.innerHTML = "";
+      el.playHistoryList.dataset.key = "";
+    }
+  }
+
   if (activeMode !== "play") return;
 
   if (snap.phase === "solved") {
     const rec = snap.isNewRecord ? " · New Best!" : "";
+    const penNote = snap.penaltyMs > 0 ? " (incl. +2s inspection)" : "";
     showBanner({
       badge: "✓",
-      title: `Solved in ${formatTime(snap.elapsedMs)}!`,
+      title: `Solved in ${formatTime(snap.elapsedMs)}!${penNote}`,
       sub: `${snap.moveCount} moves (${snap.tps.toFixed(2)} TPS)${rec}`,
       solved: true,
       actionLabel: "Scramble Again",
@@ -583,8 +632,19 @@ function bindUIEvents() {
     btn.addEventListener("click", () => switchMode(btn.dataset.mode));
   });
 
-  // Camera, Theme & Share
+  // Camera, Sound, Theme & Share
   el.btnCamReset.addEventListener("click", () => cube3d.focusCamera("default"));
+  if (el.btnSound) {
+    const updateSoundLabel = () => {
+      el.btnSound.textContent = sound.enabled ? "🔊 Sound" : "🔇 Muted";
+    };
+    updateSoundLabel();
+    el.btnSound.addEventListener("click", () => {
+      sound.toggle();
+      updateSoundLabel();
+      if (sound.enabled) sound.playTurn(false);
+    });
+  }
   if (el.btnTheme) {
     el.btnTheme.addEventListener("click", () => {
       const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
@@ -609,6 +669,17 @@ function bindUIEvents() {
   el.btnPlayReset.addEventListener("click", () => playMode.reset());
   el.btnPlayUndo.addEventListener("click", () => playMode.undo());
   el.btnPlayRedo.addEventListener("click", () => playMode.redo());
+  if (el.chkInspection) {
+    el.chkInspection.addEventListener("change", (e) => {
+      playMode.setInspectionEnabled(e.target.checked);
+    });
+  }
+  if (el.btnClearHistory) {
+    el.btnClearHistory.addEventListener("click", () => {
+      playMode.clearHistory();
+      showToast("Solve history cleared.");
+    });
+  }
   el.btnPlayHint.addEventListener("click", async () => {
     el.btnPlayHint.disabled = true;
     try {

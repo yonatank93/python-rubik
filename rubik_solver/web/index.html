@@ -29,6 +29,9 @@
           <span class="status-dot"></span>
           <span id="engine-status-text">Connecting…</span>
         </span>
+        <button id="btn-sound" class="btn btn-ghost btn-sm" title="Toggle turn &amp; solve sound effects">
+          🔊 Sound
+        </button>
         <button id="btn-theme" class="btn btn-ghost btn-sm" title="Switch Light/Dark theme" aria-label="Switch Light/Dark theme">
           ☀ Light
         </button>
@@ -89,9 +92,17 @@
         <section id="panel-play" class="tab-panel active">
           <div class="stats-grid">
             <div class="stat-card stat-card-wide">
-              <span class="stat-label">Timer</span>
-              <span id="play-timer" class="stat-value mono">00.00s</span>
-              <span id="play-phase-badge" class="phase-tag">Free Play</span>
+              <div>
+                <span class="stat-label">Timer</span>
+                <div id="play-timer" class="stat-value mono">00.00s</div>
+              </div>
+              <div class="timer-meta">
+                <span id="play-phase-badge" class="phase-tag">Free Play</span>
+                <label class="checkbox-inline" title="Enable 15-second WCA inspection countdown after scrambling">
+                  <input id="chk-inspection" type="checkbox" />
+                  <span>15s inspect</span>
+                </label>
+              </div>
             </div>
             <div class="stat-card">
               <span class="stat-label">Moves</span>
@@ -100,6 +111,14 @@
             <div class="stat-card">
               <span class="stat-label">Best</span>
               <span id="play-best" class="stat-value mono">—</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Ao5</span>
+              <span id="play-ao5" class="stat-value mono stat-value-sm">—</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Ao12</span>
+              <span id="play-ao12" class="stat-value mono stat-value-sm">—</span>
             </div>
           </div>
 
@@ -150,6 +169,14 @@
           <button id="btn-solve-from-play" class="btn btn-outline-primary full-width">
             Solve From Current State →
           </button>
+
+          <div id="play-history-card" class="card hidden">
+            <div class="card-header">
+              <span>Recent Solves</span>
+              <button id="btn-clear-history" class="link-btn">Clear</button>
+            </div>
+            <div id="play-history-list" class="history-list"></div>
+          </div>
         </section>
 
         <!-- ==================== PAINT / INPUT TAB ==================== -->
